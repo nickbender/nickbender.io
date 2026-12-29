@@ -1,0 +1,173 @@
+@font-face {
+  font-family: "Schibsted Grotesk";
+  src: url("fonts/schibsted-grotesk.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+@font-face { font-family: "t-uceem"; src: url("fonts/title-uceem.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "t-a10"; src: url("fonts/title-a10.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "t-ibm"; src: url("fonts/title-ibm.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "t-mylife"; src: url("fonts/title-mylife.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "t-huckleberry"; src: url("fonts/title-huckleberry.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "t-wistia"; src: url("fonts/title-wistia.woff2") format("woff2"); font-display: block; }
+
+:root { --wall: #6b4630; --ui: #fdf3df; --bar: #3b2519; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; background: var(--wall); }
+body { margin: 0; color: #1f2a2c; font: 400 1.0625rem/1.5 "Schibsted Grotesk", system-ui, sans-serif; }
+a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid #e8553b; outline-offset: 3px; border-radius: 3px; }
+
+/* Each record: its paper, its ink, its accent, its lettering. The scene reads these too. */
+section { --paper: #ece6d8; --ink: #1f2a2c; --mark: #c23c25; background: var(--paper); color: var(--ink); }
+[data-r="uceem"] { --paper: #f4ecd9; --ink: #1f3a63; --mark: #d9573d; }
+[data-r="a10"] { --paper: #17161a; --ink: #ece6da; --mark: #ee5a3f; }
+[data-r="ibm"] { --paper: #ffd451; --ink: #26255a; --mark: #cf2059; }
+[data-r="mylife"] { --paper: #f3dccd; --ink: #403a63; --mark: #7d4fa8; }
+[data-r="huckleberry"] { --paper: #14263f; --ink: #f4e3d6; --mark: #f39a83; }
+[data-r="wistia"] { --paper: #fff1cf; --ink: #17375e; --mark: #d4481a; }
+
+/* The words. A plain page first; the script turns it into a room. */
+section { padding: 2.75rem max(1.5rem, 50vw - 20rem); }
+h1, .where { margin: 0; font-size: 1.0625rem; font-weight: 700; line-height: 1.3; }
+h2 { margin: 0.6rem 0 0; font-size: clamp(2.4rem, 10vw, 3.75rem); font-weight: 400; line-height: 1; }
+[data-r="uceem"] h2 { font-family: "t-uceem", serif; letter-spacing: -0.02em; }
+[data-r="a10"] h2 { font-family: "t-a10", sans-serif; text-transform: uppercase; font-size: clamp(3.4rem, 15vw, 5rem); }
+[data-r="ibm"] h2 { font-family: "t-ibm", sans-serif; letter-spacing: -0.045em; }
+[data-r="mylife"] h2 { font-family: "t-mylife", sans-serif; }
+[data-r="huckleberry"] h2 { font-family: "t-huckleberry", sans-serif; text-transform: uppercase; font-size: clamp(2rem, 9vw, 3.6rem); letter-spacing: 0.02em; line-height: 1.1; }
+[data-r="wistia"] h2 { font-family: "t-wistia", cursive; font-size: clamp(2.8rem, 12vw, 4.2rem); }
+.about { margin: 1.1rem 0 0; font-size: 1.1875rem; font-weight: 500; line-height: 1.4; text-wrap: pretty; }
+.role { margin: 0.1rem 0 0; font-weight: 500; line-height: 1.3; }
+.say { margin: 1rem 0 0; font-size: clamp(1.5rem, 5.5vw, 1.875rem); font-weight: 600; line-height: 1.24; letter-spacing: -0.018em; text-wrap: pretty; }
+ol { margin: 2.25rem 0 0; padding: 0; list-style: none; display: grid; gap: 1.15rem; }
+li { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr); align-items: baseline; }
+.no { color: var(--mark); font-weight: 700; }
+h3 { margin: 0; font-size: 1.1875rem; font-weight: 700; line-height: 1.3; }
+.play { padding: 0; border: 0; background: none; font-weight: 700; text-align: left; pointer-events: none; }
+.gl .play { pointer-events: auto; min-height: 1.3em; }
+.gl .play::before { content: ""; display: inline-block; width: 0.62em; height: 0.72em; margin-right: 0.5em; background: var(--mark); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.gl .play[aria-pressed="true"]::before { clip-path: polygon(0 0, 36% 0, 36% 100%, 64% 100%, 64% 0, 100% 0, 100% 100%, 0 100%); }
+li p { grid-column: 2; margin: 0.15rem 0 0; line-height: 1.42; text-wrap: pretty; }
+.reach { display: flex; flex-wrap: wrap; gap: 0.5rem clamp(0.9rem, 3.8vw, 1.5rem); margin: 0; font-weight: 600; }
+.reach a { padding-block: 0.3rem; }
+section .reach { margin-top: 2.25rem; }
+footer { padding: 1.5rem max(1.5rem, 50vw - 20rem) 2.5rem; }
+html:not(.gl) footer { display: none; }
+#now { margin: 0; }
+#now:empty { display: none; }
+
+/* The room */
+#stage { display: none; }
+.gl #room { position: relative; background: var(--wall); }
+.gl #stage { display: block; width: 100%; height: min(104vw, 64svh); touch-action: pan-y; opacity: 0; transition: opacity 0.9s ease-out; }
+.gl.lit #stage { opacity: 1; }
+.gl section[hidden] { display: none; }
+#shelf button, #deck { position: absolute; padding: 0; border: 0; border-radius: 2px; background: none; color: transparent; font-size: 0; }
+#shelf button::after { content: attr(aria-label); position: absolute; left: 50%; bottom: calc(100% + 14px); translate: -50% 4px; padding: 0.25rem 0.6rem; border-radius: 3px; background: #1f2a2c; color: #f4efe3; font-size: 0.875rem; font-weight: 600; line-height: 1.4; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.15s, translate 0.15s; }
+#shelf button.low::after { bottom: auto; top: calc(100% + 10px); }
+@media (hover: hover) { #shelf button:hover::after { opacity: 1; translate: -50% 0; } }
+#shelf button:focus-visible::after { opacity: 1; translate: -50% 0; }
+.gl footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.75rem; color: var(--ui); background: var(--wall); }
+#controls:not([hidden]) { display: flex; align-items: center; gap: 0.6rem; }
+.gl:not(.wide) :is(#turn, #away) { display: none; }
+#turn, #away { min-height: 40px; padding: 0 1rem; font-weight: 600; color: var(--bar); background: var(--ui); border: 0; border-radius: 4px; }
+
+.wide, .wide body { height: 100%; overflow: hidden; }
+.wide #stage { position: fixed; inset: 0; width: 100%; height: 100%; }
+.wide #shelf button, .wide #deck { position: fixed; }
+.wide #notes { position: absolute; left: 0; top: 0; width: 720px; height: 720px; transform-origin: 0 0; }
+.wide #notes.over { transition: opacity 0.16s; }
+.wide section { width: 720px; height: 720px; padding: 46px 52px 44px; background: transparent; display: flex; flex-direction: column; }
+.wide h1, .wide .where { font-size: 19px; }
+.wide h2 { font-size: 80px; margin-top: 14px; }
+.wide [data-r="uceem"] h2 { font-size: 86px; white-space: nowrap; }
+.wide [data-r="a10"] h2 { font-size: 108px; white-space: nowrap; }
+.wide [data-r="ibm"] h2 { font-size: 78px; }
+.wide [data-r="mylife"] h2 { font-size: 96px; }
+.wide [data-r="huckleberry"] h2 { font-size: 68px; white-space: nowrap; margin-top: 18px; }
+.wide [data-r="wistia"] h2 { font-size: 85px; white-space: nowrap; margin-top: 8px; }
+.wide .about { font-size: 23px; line-height: 1.36; margin-top: 18px; }
+.wide ol { margin-top: auto; gap: 17px; }
+.wide li { grid-template-columns: 46px minmax(0, 1fr); }
+.wide .no { font-size: 19px; }
+.wide h3 { font-size: 22px; }
+.wide li p { font-size: 18.5px; line-height: 1.38; }
+.wide .role { font-size: 18px; margin-top: 2px; }
+.wide .say { font-size: 25.5px; line-height: 1.23; margin-top: 9px; }
+.wide [data-r="wistia"] ol { gap: 12px; }
+.wide [data-r="wistia"] li p { font-size: 17.5px; margin-top: 0; }
+.wide footer { position: fixed; inset: auto auto 0 0; padding: 0 0 1.1rem 1.4rem; flex-wrap: nowrap; gap: 0.6rem; pointer-events: none; background: none; }
+.wide footer > * { pointer-events: auto; }
+.wide #now, .wide footer .reach { padding: 0 0.9rem; min-height: 40px; display: flex; align-items: center; border-radius: 4px; background: var(--bar); color: var(--ui); }
+.wide #now:empty { display: none; }
+.wide footer .reach { order: 3; flex-wrap: nowrap; }
+.wide.home footer .reach { display: none; }
+.wide section .reach { margin-top: auto; font-size: 18px; }
+@media (max-width: 1240px) { .wide #now { display: none; } }
+
+
+/* Off the sleeve, hover is a small rise. On it, the scene lifts the lettering. */
+footer a, #turn, #away, #notes.over .play, #notes.over .reach a, #notes.over .see { transition: translate 0.18s, box-shadow 0.18s; }
+@media (hover: hover) {
+  footer a:hover, #notes.over .play:hover, #notes.over .reach a:hover, #notes.over .see:hover { translate: 0 -2px; }
+  #turn:hover, #away:hover { translate: 0 -2px; box-shadow: 0 7px 9px -4px rgb(0 0 0 / 0.5); }
+}
+
+.night { --bar: #17131f; --wall: #2a1c1a; }
+
+/* Paper and ink: everything you can press looks cut out of the same drawing */
+#card { display: none; }
+#turn, #away, .wide #now, .wide footer .reach, .wide #card { background: #f8ebcb; color: #2b1a14; border: 2.5px solid #2b1a14; border-radius: 14px 5px 12px 6px / 6px 12px 5px 14px; box-shadow: 3px 4px 0 rgb(43 26 20 / 0.55); }
+#turn, #away { min-height: 42px; }
+#turn:hover, #away:hover { translate: -1px -2px; box-shadow: 5px 7px 0 rgb(43 26 20 / 0.55); }
+.night :is(#turn, #away, #now, footer .reach, #card) { background: #efdcb4; }
+.wide.looking #card { display: block; position: fixed; left: 1.4rem; bottom: 5.1rem; width: min(23.5rem, 31vw); padding: 1.05rem 1.3rem 1.1rem; rotate: -0.8deg; }
+#card h1 { margin: 0 0 0.35rem; font-size: 1.35rem; font-weight: 800; }
+#card .role { margin: -0.2rem 0 0.5rem; font-size: 0.95rem; }
+#card .say { margin: 0; font-size: 1.04rem; font-weight: 600; line-height: 1.32; letter-spacing: -0.01em; }
+#card .reach { margin-top: 0.7rem; gap: 0.3rem 0.85rem; font-size: 0.95rem; }
+.wide.looking footer .reach { display: none; }
+#shelf button::after { background: #2b1a14; color: #f8ebcb; border-radius: 4px; }
+#shelf button { cursor: pointer; } #deck { cursor: pointer; }
+
+.gl:not(.wide) #room { overflow: clip; }
+@media (orientation: landscape) and (max-height: 619px) { .gl:not(.wide) #stage { height: 92svh; } }
+
+.gl:not(.wide) section { animation: turn-over 0.35s ease-out; }
+@keyframes turn-over { from { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .gl:not(.wide) section { animation: none; } }
+
+.wide [data-r="home"] ol { gap: 11px; }
+.wide [data-r="home"] li p { font-size: 17px; margin-top: 0; }
+.wide [data-r="home"] h2 { font-size: 54px; margin-top: 8px; }
+.wide .say { font-size: 20px; font-weight: 500; line-height: 1.34; letter-spacing: 0; margin-top: 9px; }
+.wide [data-r="home"] h3 { font-size: 20px; }
+
+[data-r="home"] h2 { font-weight: 800; letter-spacing: -0.035em; }
+.gl:not(.wide) .say { font-size: 1.25rem; font-weight: 500; line-height: 1.42; letter-spacing: 0; }
+
+/* A track's own page, kept apart from the button that plays it */
+li:has(.see) { grid-template-columns: 2.4rem minmax(0, 1fr) auto; column-gap: 0; }
+li:has(.see) p { grid-column: 2 / -1; }
+.see { font-size: 0.9375rem; font-weight: 600; text-decoration-color: var(--mark); }
+.wide li:has(.see) { grid-template-columns: 46px minmax(0, 1fr) auto; }
+.wide .see { font-size: 16.5px; }
+.wide [data-r="home"] ol { gap: 17px; }
+.wide [data-r="home"] li p { font-size: 18px; }
+.wide [data-r="mylife"] .about, .wide [data-r="ibm"] .about, .wide [data-r="a10"] .about { font-size: 21.5px; }
+.wide [data-r="mylife"] ol { gap: 13px; }
+.wide [data-r="mylife"] li p { font-size: 17.5px; }
+
+/* The headline: big on the card, and first thing under the picture on a phone */
+.line { margin: 1.5rem 0 0; font-size: clamp(2.3rem, 10.4vw, 3.4rem); font-weight: 800; line-height: 1.04; letter-spacing: -0.035em; text-wrap: balance; }
+[data-r="home"] h2 { margin-top: 2.4rem; font-size: 1.6rem; letter-spacing: -0.02em; }
+.wide section .line { display: none; }
+.wide.looking #card { width: min(20.5rem, 25vw); padding: 1.1rem 1.25rem 1.1rem; } /* leaves his hands in view */
+#card h1 { margin: 0; font-size: 1.12rem; }
+#card .role { margin: 0; font-size: 1rem; }
+#card .line { margin: 0.85rem 0 1.1rem; font-size: clamp(1.6rem, 2.3vw, 2.3rem); line-height: 1.04; }
+#card .reach { margin: 0; }
+.gl:not(.wide) .see { font-size: 0.875rem; }
