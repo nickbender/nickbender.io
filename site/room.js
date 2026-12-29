@@ -442,7 +442,21 @@ async function main() {
     box(748, 628, 332, 48, 10, '#2a2d3b'); F(23); const ask = s < 21 ? '' : s < 23 ? 'use the simpler one' : s > 53 && s < 56 ? 'looks good, ship it' : ''; const typed = ask.slice(0, Math.floor((s - (s < 23 ? 21 : 53)) * 12)); g.fillStyle = '#f3ead8'; g.fillText(typed, 764, 660); if (s % 1 < 0.55) g.fillRect(766 + g.measureText(typed).width, 640, 3, 26);
   }
   session(0); const glassTex = hang(glass);
-  const tag = (() => { const c = new OffscreenCanvas(560, 128), x = c.getContext('2d'); x.fillStyle = '#f7e7bd'; x.fillRect(0, 0, 560, 128); x.fillStyle = '#ecd49a'; x.fillRect(0, 98, 560, 30); x.strokeStyle = '#2b1a14'; x.lineWidth = 9; x.strokeRect(4, 4, 552, 120); x.font = `800 66px ${FONT}`; x.fillStyle = '#2b1a14'; x.textAlign = 'center'; x.fillText('Pick a Record', 280, 84); return hang(c); })();
+  // Mochine, on the top shelf. The faces follow the character's own guide: eyes and mouth as [x, y, w, h],
+  // swapped whole, never scaled or faded, moving only by whole pixels.
+  const mo = (() => {
+    const P = 0.636, up = x => [[x, 2.909, P, P], [x + P, 2.273, P, P], [x + 2 * P, 2.909, P, P]], EYES = [[5.5, 2.273, P, 1.273], [7.5, 2.273, P, 1.273]], SMILE = [[4.864, 4.637, P, P], [8.137, 4.637, P, P], [5.5, 5.273, 2.637, P]];
+    const face = (eyes, dx = 0) => {
+      const w = 292, h = 200, c = new OffscreenCanvas(w, h), x = c.getContext('2d'), k = h / 6.364, X = v => w / 2 + (v - 6.8185 + dx * P) * k, Y = v => (v - 0.908) * k;
+      x.fillStyle = '#1b231c'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgb(140 245 106 / 0.07)'; for (let j = 0; j < 10; j++) for (let i = -8; i < 9; i++) x.fillRect(w / 2 + i * P * k + 2, j * P * k + 2, P * k - 4, P * k - 4);
+      x.fillStyle = '#8cf56a'; for (const [a, b, ww, hh] of [...eyes, ...SMILE]) x.fillRect(X(a), Y(b), ww * k + 0.6, hh * k + 0.6);
+      x.fillStyle = 'rgb(235 250 240 / 0.09)'; x.beginPath(); x.moveTo(0, 0); x.lineTo(96, 0); x.lineTo(20, h); x.lineTo(0, h); x.fill(); return hang(c);
+    };
+    return { rest: face(EYES), blink: face([[5.5, 2.909, P, P], [7.5, 2.909, P, P]]), wink: face([...up(4.864), EYES[1]]), look1: face(EYES, -1), look2: face(EYES, -2) };
+  })();
+  const MO = [[2557.93, 134.2], [2614.98, 128.44], [2614.98, 167.65], [2557.93, 173.08]];
+  // Once in a long while he looks over at the desk, back at you, blinks, and winks. Times in seconds.
+  const MO_TURN = [[0, 'look1'], [0.07, 'look2'], [0.9, 'look1'], [0.97, 'rest'], [1.6, 'blink'], [1.71, 'rest'], [2.3, 'wink'], [2.75, 'rest']];
   const page = (() => { // the laptop: a plan with things getting ticked off
     const c = new OffscreenCanvas(700, 760), x = c.getContext('2d'); x.fillStyle = '#f6f0e2'; x.fillRect(0, 0, 700, 760); x.fillStyle = '#e6dcc8'; x.fillRect(0, 0, 700, 58); x.fillRect(0, 58, 150, 702);
     for (let i = 0; i < 7; i++) { x.fillStyle = i === 1 ? '#c9b48e' : '#d3c6ac'; x.beginPath(); x.roundRect(24, 92 + i * 46, 60 + (i * 37) % 48, 14, 7); x.fill(); }
@@ -601,7 +615,7 @@ async function main() {
 
   // ---------- Him ----------
   const STROKE = [-5, -8.5, 1.6, 0.6, 0];
-  const him = { breath: 0, head: 0, headTo: 0, dip: 0, push: 0, floor: 0, held: 0, blink: 9, shut: 0, slow: 1, nextBlink: 2, typing: true, swap: 4, tap: 0, finger: [[0, 0, 0], [0, 0, 0]], stroke: [null, null], wrist: [0, 0], wristTo: [0, 0], bird: 14 };
+  const him = { breath: 0, head: 0, headTo: 0, dip: 0, push: 0, floor: 0, held: 0, blink: 9, shut: 0, slow: 1, nextBlink: 2, typing: true, swap: 4, tap: 0, finger: [[0, 0, 0], [0, 0, 0]], stroke: [null, null], wrist: [0, 0], wristTo: [0, 0], bird: 14, mo: -18 };
   function live1(dt) { // one tick of being a person
     const t = clockT, e = k => 1 - Math.exp(-dt * k), r = Math.random;
     him.breath = 0.5 - 0.5 * Math.cos(t * 1.45) + 0.06 * Math.sin(t * 0.6);
@@ -619,6 +633,7 @@ async function main() {
     } }
     // the speakers follow the low end of what is really playing, held on each drawing
     { const lv = playing ? sound.level() : 0; him.floor += (lv - him.floor) * e(3.6); him.push = Math.max(him.push * Math.exp(-dt * 9), clamp01((lv - him.floor) * 9)); if ((him.held += dt) > 1 / 12) { him.held = 0; him.dip = Math.round(him.push * 4) / 4; } }
+    if ((him.mo += dt) > 3) him.mo = -45 - r() * 45;
     if ((him.bird -= dt) < -26) him.bird = 25 + r() * 40;
   }
 
@@ -635,10 +650,9 @@ async function main() {
     const glassy = (q, a, b) => u => { gl.uniform2fv(u.quad, q.flat()); gl.uniform4f(u.pose, a, b, 0, 0); }; sprite(glassTex, 4, [0, 0, 1, 1], glassy(SCREEN, 7, -5)); sprite(page, 4, [0, 0, 1, 1], glassy(LAPTOP, 0, 0));
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     // the records, and what they do to be noticed
-     const idle = aside || !wide;
-    QUADS.forEach((q, i) => { if (!here[i]) return; const k = pull[i]; sprite(art.hands, 7, [0, 0, 1, 1], u => { gl.uniform2fv(u.quad, q.flat()); gl.uniform1i(u.layer, i); gl.uniform4f(u.pose, k, 0, 0, 0); gl.uniform4f(u.call, Math.max(k, idle ? 0.34 : 0.2), k, 0, 0); }); });
+    QUADS.forEach((q, i) => { if (!here[i]) return; const k = pull[i]; sprite(art.hands, 7, [0, 0, 1, 1], u => { gl.uniform2fv(u.quad, q.flat()); gl.uniform1i(u.layer, i); gl.uniform4f(u.pose, k, 0, 0, 0); gl.uniform4f(u.call, Math.max(k, 0.2), k, 0, 0); }); });
     const np = deckOver; if (np > 0.02) sprite(art.hands, 8, [2560, 600, 2760, 760], u => gl.uniform4f(u.call, 0, np, 0, 0));
-    if (idle) sprite(tag, 4, [0, 0, 1, 1], glassy([[2384, 503], [2612, 499], [2614, 551], [2387, 556]], 0, 0));
+    sprite(mo[MO_TURN.findLast(([t]) => him.mo >= t)?.[1] ?? 'rest'], 4, [0, 0, 1, 1], glassy(MO, 0, 0));
 const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], k = n[0] === 'R' ? 0 : 1, wrist = HANDS[n[0] + '0'], turn = n[1] === 'C' ? 0 : him.wrist[k];
       sprite(art.hands, 3, [x0, y0, x1, y1], u => { gl.uniform2fv(u.quad, [kx, ky, wrist[6], wrist[7], ax / SHEET[0], ay / SHEET[1], (ax + x1 - x0) / SHEET[0], (ay + y1 - y0) / SHEET[1]]); gl.uniform4f(u.pose, f ? him.finger[k][f - 1] * RAD : 0, turn * RAD, 0, 0); }); };
     part('R0'); part('R3', 3); part('R2', 2); part('R1', 1); sprite(art.body, 1, LAYERS.body, u => gl.uniform4fv(u.pose, me)); part('RC');
