@@ -14,23 +14,27 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="modulepreload" href="room.js?v=3">
+  <link rel="modulepreload" href="room.js?v=4">
   <link rel="modulepreload" href="covers.js">
   <link rel="modulepreload" href="band.js">
   <link rel="modulepreload" href="waves.js">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
   <script>
     // Nothing shows until it can all show together. On a phone that is the words, the row of records and a painted still of the
     // room (art/still-*.webp), which the live one replaces without moving; on a bigger screen it is the live room itself.
     {
       const c = document.documentElement.classList, phone = !matchMedia('(min-width: 1020px) and (min-height: 620px)').matches, night = matchMedia('(prefers-color-scheme: dark)').matches;
+      // The window shows the season it is in Boise. ?season=spring and so on shows another
+      const all = ['winter', 'spring', 'summer', 'autumn'], ask = new URLSearchParams(location.search).get('season');
+      window.season = all.includes(ask) ? ask : all[Math.floor((new Date().getMonth() + 1) % 12 / 3)];
+      document.documentElement.style.setProperty('--still', `url("art/still-${season}-${night ? 'night' : 'day'}.webp")`);
       window.WebGL2RenderingContext && c.add('wait');
       if (window.WebGL2RenderingContext && phone) { c.add('gl', 'home', 'early'); c.toggle('night', night); }
       window.ready = () => c.remove('wait');
       setTimeout(ready, phone ? 2500 : 5000);
       window.sight = () => { if (!phone) return;
         document.querySelectorAll('#crate button').forEach((b, i) => { b.onclick = () => { window.early = i; }; }); // pressed before the room is up: kept for it
-        const still = new Image(); still.src = `art/still-${night ? 'night' : 'day'}.webp`;
+        const still = new Image(); still.src = `art/still-${season}-${night ? 'night' : 'day'}.webp`;
         Promise.allSettled([still, ...document.querySelectorAll('#crate img')].map(i => i.decode()).concat(document.fonts.load('700 1em "Schibsted Grotesk"'))).then(ready);
       };
     }
@@ -146,6 +150,6 @@
     <div id="now" hidden><button id="stop" type="button"></button><div id="wave" role="slider" tabindex="0" aria-label="Song position" aria-valuemin="0" aria-valuemax="100"></div></div>
     <p class="reach"><a target="_blank" rel="noopener" href="https://www.linkedin.com/in/nickbender35/">LinkedIn</a> <a target="_blank" rel="noopener" href="https://github.com/nickbender">GitHub</a> <a href="mailto:nickbender@hey.com">Email</a> <a target="_blank" href="work.html">Work History</a></p>
   </footer>
-  <script type="module" src="room.js?v=3" onerror="document.documentElement.className = ''"></script>
+  <script type="module" src="room.js?v=4" onerror="document.documentElement.className = ''"></script>
 </body>
 </html>

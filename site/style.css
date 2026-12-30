@@ -233,8 +233,7 @@ body { transition: opacity 0.35s ease-out; }
 html:not(.gl) #crate { display: none; }
 .early section:not([data-r="home"]) { display: none; }
 @media (max-aspect-ratio: 1/1) {
-  .gl:not(.wide) #room { background: var(--wall) url("art/still-day.webp") right center / cover; }
-  .gl.night:not(.wide) #room { background-image: url("art/still-night.webp"); }
+  .gl:not(.wide) #room { background: var(--wall) var(--still, none) right center / cover; }
 }
 @media (prefers-reduced-motion: reduce) { body { transition: none; } }
 .gl:not(.wide) #now { max-width: calc(100% - 1.8rem); }

@@ -224,7 +224,7 @@ void main(){
 }`;
 const PAINT_F = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2DArray; in vec2 st,at; out vec4 o;
-uniform sampler2D art,sky,mask,nightMap; uniform highp sampler2DArray covers; uniform int kind,layer; uniform float night,time,beat; uniform vec4 view,birds,call;
+uniform sampler2D art,mask,nightMap; uniform highp sampler2DArray covers; uniform int kind,layer; uniform float night,time,beat; uniform vec4 view,birds,call;
 ${NOISE}
 vec3 lightAt(vec2 p){ return mix(vec3(1.),texture(nightMap,p/vec2(${WIDE}.,1449.)).rgb*2.5,night); }
 float limb(vec2 p,vec2 a,vec2 b,float w0,float w1){ vec2 d=b-a; float h=clamp(dot(p-a,d)/dot(d,d),0.,1.); return smoothstep(.55,-.55,length(p-a-d*h)-mix(w0,w1,h)); }
@@ -252,12 +252,17 @@ void main(){
     p+=m.b*vec2(sin(f*1.3+p.y*.05),cos(f*1.7+p.x*.06))*2.4; vec3 c=texture(art,p/vec2(${WIDE}.,1449.)).rgb;
     if(spk>0.) for(int i=0;i<4;i++){ vec3 w=i==0?vec3(2305.,731.,34.):i==1?vec3(2690.,746.,35.):i==2?vec3(2303.,635.,17.):vec3(2692.,642.,18.); vec2 d=at-w.xy+vec2(0.,(i<2?.3:.8)*3.4*beat); float r=length(d)+(noise(d/9.+f*13.)-.5)*1.6, an=atan(d.y,d.x), on=smoothstep(.40,.52,noise(vec2(an*1.9+float(i)*4.,floor(time*12.)*3.1)));
       c=mix(c,vec3(.62,.56,.50),smoothstep(1.3,.5,abs(r-w.z*(.60+.14*beat)))*on*beat*.75); c=mix(c,vec3(.09,.06,.055),smoothstep(1.5,.6,abs(r-w.z*(.76+.12*beat)))*(1.-on*.6)*beat*.9); } // a loose light line and a dark one ride out with the cone
-    if(m.r>.003){ // sky: clouds drifting, a few birds, stars after dark
-      vec2 q=vec2((at.x-236.)/1800.+time*.0016,at.y/480.); vec3 s=texture(sky,q).rgb;
+    if(m.r>.003){ // open sky, seen through the branches: light moving over the cloud, a few birds, stars after dark
+      float drift=noise(vec2(at.x/210.+time*.045,at.y/80.)); vec3 s=c*(1.+.09*(smoothstep(.35,.65,drift)-.5)*(1.-night));
       for(int i=0;i<5;i++){ float k=float(i); vec2 b=birds.xy+vec2(-k*44.+k*k*4.,(mod(k,2.)*2.-1.)*k*11.+4.*sin(time*.7+k)); float n=floor(time*14.)/14., w=n*(9.5+.5*k)+k*1.9, go=smoothstep(-.35,.15,sin(n*.8+k*1.3)), f=mix(.16,.12+.78*sin(w),go), t=mix(-.12,-.18+.85*sin(w-1.),go); b.y+=1.6*sin(w)*go; // beats in bursts, then glides
         s=mix(s,vec3(.36,.28,.27),bird((at-b)/(1.05-.09*k),f,t)*birds.z); }
-      if(night>0.){ vec2 g=at/23., n=floor(g); float h=hash(n); vec2 w=fract(g)-.25-.5*vec2(hash(n+3.),hash(n+8.)); s+=step(.83,h)*smoothstep(.10*h,.02,length(w))*night*2.6*(.6+.4*sin(time*1.6+h*80.))*smoothstep(330.,60.,at.y); }
+      if(night>0.){ vec2 g=at/23., n=floor(g); float h=hash(n); vec2 w=fract(g)-.25-.5*vec2(hash(n+3.),hash(n+8.)); s+=step(.83,h)*smoothstep(.10*h,.02,length(w))*night*2.6*(.6+.4*sin(time*1.6+h*80.))*smoothstep(420.,60.,at.y); }
       c=mix(c,s,m.r); }
+    if(birds.w>0.&&m.g>.02) for(int i=0;i<6;i++){ // autumn: now and then a leaf lets go, rocking as it falls
+      float k=float(i), T=time/(11.+1.7*k)+k*.37, n=floor(T), u=fract(T)*2.6, h=hash(vec2(k,n)), f1=floor(time*12.)/12., a=f1*(1.5+h)+k*2.;
+      if(u<1.){ vec2 q=at-vec2(mix(270.,960.,h)+34.*sin(a)-60.*u,mix(-20.,820.,u)+9.*cos(a*2.)); float r=.9*cos(a)+h*3., cs=cos(r), sn=sin(r); q=vec2(cs*q.x+sn*q.y,cs*q.y-sn*q.x)/(1.35+.5*h);
+        float v=(q.x+13.)/26., tip=min(v,1.-v), wide=7.4*pow(max(v,0.),.55)*pow(max(1.-v,0.),1.15)*1.7*(.3+.7*abs(sin(a*.9+h))); q.y+=.012*q.x*q.x; float e=max(wide-abs(q.y)-3.*step(tip,0.),1.3-max(abs(q.y),(-q.x-19.)*.5+max(0.,q.x+11.))), on=smoothstep(-.7,.3,e); // it turns edge on as it rocks
+        vec3 lf=mix(vec3(.93,.64,.18),vec3(.80,.42,.13),hash(vec2(n,k+3.))); lf=mix(lf,vec3(.30,.17,.08),max(smoothstep(1.1,.4,e),.55*smoothstep(.8,.2,abs(q.y)))); c=mix(c,lf,on*m.g); } }
     vec3 l=lightAt(at);
     if(night>0.&&m.g>.5&&l.r>1.3){ vec2 w=floor(at/vec2(62.,70.)); l=mix(l,vec3(.30,.32,.5),.85*step(.80,noise(vec2(hash(w)*90.,time*.035+hash(w+4.)*50.)))); } // somebody goes to bed
     o=vec4(c*l,1.); return;
@@ -311,7 +316,7 @@ function texture(unit, target = gl.TEXTURE_2D, mips = true) {
   if (af) gl.texParameteri(target, af.TEXTURE_MAX_ANISOTROPY_EXT, 8);
   return t;
 }
-const UNIT = { covers: 0, labels: 1, back: 2, title: 3, art: 4, sky: 5, mask: 6, nightMap: 7 };
+const UNIT = { covers: 0, labels: 1, back: 2, title: 3, art: 4, mask: 6, nightMap: 7 };
 
 // ---------- Counting ----------
 // Visits are counted by the script in index.html; these say which records, tracks and links people chose. No script, no counting.
@@ -417,7 +422,10 @@ async function main() {
   // Each cel is a plain picture and its shape a second one in black and white, put together on the graphics card, colour already
   // multiplied by shape. Anything that repaints a cel has to divide that out first, or its soft edges turn into a grey line.
   const picture = async name => { const i = new Image(); i.src = new URL(`art/${name}.webp`, import.meta.url); await i.decode(); return createImageBitmap(i, { colorSpaceConversion: 'none' }); };
-  const cels = ['body', 'hands', 'head'], names = ['room', 'sky', 'mask', 'night', ...cels.flatMap(n => [`${n}-colour`, `${n}-shape`])], bits = Object.fromEntries(await Promise.all(names.map(async n => [n, await picture(n)])));
+  // What is outside the window is painted four times, and the calendar picks. window-* covers that part of the room; glass-* says
+  // where there is open sky (red), glass (green) and something that sways (blue).
+  const season = window.season ?? 'winter', PANE = [232, 0];
+  const cels = ['body', 'hands', 'head'], names = ['room', 'mask', 'dusk', `window-${season}`, `glass-${season}`, ...cels.flatMap(n => [`${n}-colour`, `${n}-shape`])], bits = Object.fromEntries(await Promise.all(names.map(async n => [n, await picture(n)])));
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   const hang = (img, unit = UNIT.art, mips = true) => { const t = texture(unit, gl.TEXTURE_2D, mips); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img); if (mips) gl.generateMipmap(gl.TEXTURE_2D); return t; };
   const cut = program(CUT);
@@ -428,7 +436,8 @@ async function main() {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.generateMipmap(gl.TEXTURE_2D); gl.deleteTexture(colour); gl.deleteTexture(shape); gl.bindTexture(gl.TEXTURE_2D, backTex); return t;
   };
   const art = { plate: null, ...Object.fromEntries(cels.map(n => [n, cutOut(n)])) }; art.plate = hang(bits.room);
-  hang(bits.sky, UNIT.sky, false); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); hang(bits.mask, UNIT.mask, false); hang(bits.night, UNIT.nightMap, false);
+  const inset = (img, x, y) => gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, img); inset(bits[`window-${season}`], ...PANE); gl.generateMipmap(gl.TEXTURE_2D);
+  hang(bits.mask, UNIT.mask, false); inset(bits[`glass-${season}`], PANE[0] / 2, PANE[1] / 2); hang(bits.dusk, UNIT.nightMap, false);
 
   // A grid to bend, shared by every layer
   const N = 24, grid = [], tri = []; for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) grid.push(i / N, j / N);
@@ -696,7 +705,7 @@ async function main() {
     const u = cel.u, nod = him.head; gl.useProgram(cel.p); gl.bindVertexArray(mesh);
     if (clockT - shownAt > 0.12 || clockT < shownAt) { shownAt = clockT; session(clockT + 13); gl.activeTexture(gl.TEXTURE0 + UNIT.art); gl.bindTexture(gl.TEXTURE_2D, glassTex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, glass); gl.generateMipmap(gl.TEXTURE_2D); }
     gl.uniform2f(u.res, canvas.width, canvas.height); gl.uniform4f(u.view, view[0] * K, view[1] * K, view[2] * K, 0); gl.uniform1f(u.night, +night); gl.uniform1f(u.time, clockT);
-    gl.uniform4f(u.birds, 180 - him.bird * 38, 150 + Math.sin(clockT * 0.2) * 20, night ? 0 : 1, 0); const me = [him.breath, nod, 0, 0];
+    gl.uniform4f(u.birds, 180 - him.bird * 38, 150 + Math.sin(clockT * 0.2) * 20, night ? 0 : 1, season === 'autumn' ? 1 : 0); const me = [him.breath, nod, 0, 0];
     gl.uniform1f(u.beat, playing ? him.dip : -1); gl.disable(gl.BLEND); sprite(art.plate, 0, [0, 0, WIDE, PIC[1]]); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const glassy = (q, a, b) => u => { gl.uniform2fv(u.quad, q.flat()); gl.uniform4f(u.pose, a, b, 0, 0); }; sprite(glassTex, 4, [0, 0, 1, 1], glassy(SCREEN, 7, -5)); sprite(page, 4, [0, 0, 1, 1], glassy(LAPTOP, 0, 0));
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
