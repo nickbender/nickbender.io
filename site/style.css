@@ -56,18 +56,20 @@ li p { grid-column: 2; margin: 0.15rem 0 0; line-height: 1.42; text-wrap: pretty
 section .reach { margin-top: 2.25rem; }
 footer { padding: 1.5rem max(1.5rem, 50vw - 20rem) 2.5rem; }
 html:not(.gl) footer { display: none; }
-#now { margin: 0; }
-#now:empty { display: none; }
+#now { display: flex; align-items: center; gap: 0.6rem; min-height: 42px; padding: 0 1rem; font-weight: 600; }
+#now::before { content: ""; flex: none; width: 0.7em; height: 0.7em; border-radius: 1px; background: #c23c25; }
+#now[hidden] { display: none; }
 
 /* The room */
 #stage { display: none; }
 .gl #room { position: relative; background: var(--wall); }
-.gl #stage { display: block; width: 100%; height: min(104vw, 64svh); touch-action: pan-y; opacity: 0; transition: opacity 0.9s ease-out; }
+.gl #stage { display: block; width: 100%; height: min(82vw, 46svh); opacity: 0; transition: opacity 0.9s ease-out; }
 .gl.lit #stage { opacity: 1; }
 .gl section[hidden] { display: none; }
 #shelf button, #deck { position: absolute; padding: 0; border: 0; border-radius: 2px; background: none; color: transparent; font-size: 0; }
-#shelf button::after { content: attr(aria-label); position: absolute; left: 50%; bottom: calc(100% + 14px); translate: -50% 4px; padding: 0.25rem 0.6rem; border-radius: 3px; background: #1f2a2c; color: #f4efe3; font-size: 0.875rem; font-weight: 600; line-height: 1.4; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.15s, translate 0.15s; }
+#shelf button::after { content: attr(data-tip); white-space: pre; text-align: center; position: absolute; left: 50%; bottom: calc(100% + 14px); translate: -50% 4px; padding: 0.25rem 0.6rem; border-radius: 3px; background: #1f2a2c; color: #f4efe3; font-size: 0.875rem; font-weight: 600; line-height: 1.35; opacity: 0; pointer-events: none; transition: opacity 0.15s, translate 0.15s; }
 #shelf button.low::after { bottom: auto; top: calc(100% + 10px); }
+#shelf button:nth-child(n + 3):nth-child(odd)::after { left: auto; right: 0; translate: 0 4px; }
 @media (hover: hover) { #shelf button:hover::after { opacity: 1; translate: -50% 0; } }
 #shelf button:focus-visible::after { opacity: 1; translate: -50% 0; }
 .gl footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.75rem; color: var(--ui); background: var(--wall); }
@@ -102,7 +104,7 @@ html:not(.gl) footer { display: none; }
 .wide footer { position: fixed; inset: auto auto 0 0; padding: 0 0 1.1rem 1.4rem; flex-wrap: nowrap; gap: 0.6rem; pointer-events: none; background: none; }
 .wide footer > * { pointer-events: auto; }
 .wide #now, .wide footer .reach { padding: 0 0.9rem; min-height: 40px; display: flex; align-items: center; border-radius: 4px; background: var(--bar); color: var(--ui); }
-.wide #now:empty { display: none; }
+.wide #now[hidden] { display: none; }
 .wide footer .reach { order: 3; flex-wrap: nowrap; }
 .wide.home footer .reach { display: none; }
 .wide section .reach { margin-top: auto; font-size: 18px; }
@@ -120,10 +122,10 @@ footer a, #turn, #away, #notes.over .play, #notes.over .reach a, #notes.over .se
 
 /* Paper and ink: everything you can press looks cut out of the same drawing */
 #card { display: none; }
-#turn, #away, .wide #now, .wide footer .reach, .wide #card { background: #f8ebcb; color: #2b1a14; border: 2.5px solid #2b1a14; border-radius: 14px 5px 12px 6px / 6px 12px 5px 14px; box-shadow: 3px 4px 0 rgb(43 26 20 / 0.55); }
+#turn, #away, #now, .wide #now, .wide footer .reach, .wide #card { background: #f8ebcb; color: #2b1a14; border: 2.5px solid #2b1a14; border-radius: 14px 5px 12px 6px / 6px 12px 5px 14px; box-shadow: 3px 4px 0 rgb(43 26 20 / 0.55); }
 #turn, #away { min-height: 42px; }
 #turn:hover, #away:hover { translate: -1px -2px; box-shadow: 5px 7px 0 rgb(43 26 20 / 0.55); }
-.night :is(#turn, #away, #now, footer .reach, #card) { background: #efdcb4; }
+.night :is(#turn, #away, #now, #card), .night.wide footer .reach { background: #efdcb4; }
 .wide.looking #card { display: block; position: fixed; left: 1.4rem; bottom: 5.1rem; width: min(23.5rem, 31vw); padding: 1.05rem 1.3rem 1.1rem; rotate: -0.8deg; }
 #card h1 { margin: 0 0 0.35rem; font-size: 1.35rem; font-weight: 800; }
 #card .role { margin: -0.2rem 0 0.5rem; font-size: 0.95rem; }
@@ -162,7 +164,7 @@ li:has(.see) p { grid-column: 2 / -1; }
 .wide [data-r="mylife"] li p { font-size: 17.5px; }
 
 /* The headline: big on the card, and first thing under the picture on a phone */
-.line { margin: 1.5rem 0 0; font-size: clamp(2.3rem, 10.4vw, 3.4rem); font-weight: 800; line-height: 1.04; letter-spacing: -0.035em; text-wrap: balance; }
+.line { margin: 1.5rem 0 0; font-size: clamp(2.1rem, 9.7vw, 3.4rem); font-weight: 800; line-height: 1.04; letter-spacing: -0.035em; text-wrap: balance; }
 [data-r="home"] h2 { margin-top: 2.4rem; font-size: 1.6rem; letter-spacing: -0.02em; }
 .wide section .line { display: none; }
 .wide.looking #card { width: min(20.5rem, 25vw); padding: 1.1rem 1.25rem 1.1rem; } /* leaves his hands in view */
@@ -171,3 +173,32 @@ li:has(.see) p { grid-column: 2 / -1; }
 #card .line { margin: 0.85rem 0 1.1rem; font-size: clamp(1.6rem, 2.3vw, 2.3rem); line-height: 1.04; }
 #card .reach { margin: 0; }
 .gl:not(.wide) .see { font-size: 0.875rem; }
+
+/* Who this is and what the records are, in two sentences. The places in it pull out their own record. */
+.who { margin: 1.1rem 0 0; font-size: 1.125rem; font-weight: 500; line-height: 1.45; text-wrap: pretty; }
+.who a { font-weight: 700; text-decoration: underline 2px #c23c25; }
+.wide section .who { display: none; }
+.wide #card .who { margin: 0 0 0.9rem; font-size: 1rem; line-height: 1.4; }
+.wide.looking #card { width: min(21.5rem, 27vw); }
+#card .line { margin-bottom: 0.8rem; }
+
+/* On a phone: the records in a row under the picture, and the next one at the end of the notes */
+.wide :is(#crate, #onward) { display: none; }
+#crate { display: flex; gap: 0.85rem; overflow-x: auto; overscroll-behavior-x: contain; padding: 0.95rem 1.25rem 0.85rem; background: var(--wall); scrollbar-width: none; }
+#crate::-webkit-scrollbar { display: none; }
+#crate button { flex: none; width: 4.75rem; padding: 0; border: 0; background: none; color: var(--ui); font-size: 0.8125rem; font-weight: 600; line-height: 1.25; text-align: center; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+#crate img { display: block; width: 100%; height: auto; margin-bottom: 0.4rem; border: 2.5px solid #2b1a14; border-radius: 3px; transition: translate 0.18s, box-shadow 0.18s; }
+#crate [aria-current="true"] img { translate: 0 -4px; box-shadow: 0 0 0 2.5px var(--ui); }
+#crate button:active img { translate: 0 1px; }
+#onward { display: flex; align-items: center; gap: 1rem; width: 100%; padding: 1.25rem max(1.5rem, 50vw - 20rem); border: 0; background: var(--wall); color: var(--ui); text-align: left; line-height: 1.35; }
+#onward img { width: 5rem; height: auto; border: 2.5px solid #2b1a14; border-radius: 3px; }
+#onward span { display: grid; } #onward b { font-size: 1.25rem; }
+.gl:not(.wide) footer { padding-block: 1rem 2rem; border-top: 1px solid rgb(253 243 223 / 0.18); }
+.gl:not(.wide).home footer .reach { display: none; }
+.gl:not(.wide) #now:not([hidden]) { position: absolute; left: 0.9rem; bottom: 0.9rem; white-space: nowrap; }
+.gl:not(.wide) #controls { display: none; }
+.gl:not(.wide) section { padding-top: 1.9rem; }
+.gl:not(.wide) .line { margin-top: 1rem; }
+#stage { -webkit-tap-highlight-color: transparent; }
+@media (hover: hover) { #shelf button:nth-child(n + 3):nth-child(odd):hover::after { translate: 0 0; } }
+.night.wide #now { background: #efdcb4; }

@@ -307,11 +307,11 @@ const UNIT = { covers: 0, labels: 1, back: 2, title: 3, art: 4, sky: 5, mask: 6,
 // ---------- Counting ----------
 // Visits are counted by the script in index.html; these say which records, tracks and links people chose. No script, no counting.
 const count = (what, name) => { try { window.umami?.track(what, { name }); } catch {} };
-document.addEventListener('click', e => { const a = e.target.closest?.('a[href]'); if (a) count('Link', a.textContent.trim()); });
+document.addEventListener('click', e => { const a = e.target.closest?.('a[href]:not([href^="#"])'); if (a) count('Link', a.textContent.trim()); });
 
 // ---------- Sound ----------
 const sound = {
-  buffers: {}, waiting: {}, lost: {}, node: null, turn: 0,
+  buffers: {}, waiting: {}, lost: {}, node: null,
   worker() { return this._w ??= Object.assign(new Worker(new URL('band.js', import.meta.url), { type: 'module' }), { onmessage: ({ data: { id, l, r } }) => { this.buffers[id] = [l, r]; this.waiting[id]?.forEach(f => f()); delete this.waiting[id]; } }); },
   // A track with a data-src plays that recording; without one, band.js composes a stand-in
   load(id) {
@@ -322,17 +322,23 @@ const sound = {
   },
   unlock() {
     this.ctx ??= new AudioContext();
-    if (!this.out) { this.out = this.ctx.createGain(); this.out.gain.value = 0.8; this.ear = this.ctx.createAnalyser(); this.ear.fftSize = 256; this.out.connect(this.ear).connect(this.ctx.destination); this.bins = new Uint8Array(128); }
+    if (!this.out) {
+      this.out = this.ctx.createGain(); this.out.gain.value = 0.8; this.ear = this.ctx.createAnalyser(); this.ear.fftSize = 256; this.out.connect(this.ear).connect(this.ctx.destination); this.bins = new Uint8Array(128);
+      // Two players, so the old song can fade while the new one gets ready. A phone only lets a page start music from a tap,
+      // so both are started by this one, with nothing on them yet; after that they may play when the needle lands.
+      this.pair = [0, 1].map(() => {
+        const el = new Audio(); el.crossOrigin = 'anonymous'; el.preload = 'auto'; el.tap = this.ctx.createMediaElementSource(el); el.play().catch(() => {});
+        el.onended = () => { if (el === this.el) this.ended?.(el.on); };
+        el.onerror = () => { const was = el.on; if (!was || this.lost[was]) return; this.lost[was] = true; delete this.buffers[was]; this.load(was); };
+        return el;
+      });
+    }
     this.ctx.resume();
   },
-  // One <audio> element for every recording: a phone lets it carry on to the next track because a tap started it.
-  // It runs unheard while the needle is on its way, so the music is there when it lands.
-  ready(id) {
-    this.turn++; const rec = this.buffers[id]; if (!rec?.src) { this.el?.pause(); return; }
-    if (!this.el) { this.el = new Audio(); this.el.crossOrigin = 'anonymous'; this.tap = this.ctx.createMediaElementSource(this.el); this.el.onended = () => this.ended?.(this.on); this.el.onerror = () => { const was = this.on; if (this.lost[was]) return; this.lost[was] = true; delete this.buffers[was]; this.load(was); }; }
-    this.tap.disconnect(); this.on = id; this.el.src = rec.src; this.el.play().catch(() => {});
-  },
-  has(id) { const rec = this.buffers[id]; return !!rec && (!rec.src || (this.on === id && this.el.readyState > 2)); },
+  // The next song loads on whichever player is free and waits at its first note. It is never started early and wound back:
+  // a phone is slow to wind back, and you hear the opening twice.
+  ready(id) { const rec = this.buffers[id]; if (!rec?.src) return; this.el = this.pair.find(e => e !== this.el) ?? this.pair[0]; this.el.pause(); this.el.on = id; this.el.src = rec.src; this.el.play().catch(() => {}); this.el.pause(); this.asked = performance.now(); },
+  has(id) { const rec = this.buffers[id]; return !!rec && (!rec.src || (this.el.on === id && (this.el.readyState > 2 || performance.now() - this.asked > 4000))); }, // some phones load nothing until told to play
   // The needle touching down. No surface noise under the music.
   needle() {
     const c = this.ctx, sr = c.sampleRate;
@@ -343,8 +349,8 @@ const sound = {
     this.stop(0.05); this.needle();
     const g = this.ctx.createGain(), rec = this.buffers[id]; g.gain.value = 1; g.connect(this.out);
     if (rec.src) {
-      const turn = this.turn; this.tap.connect(g); this.el.currentTime = 0; this.el.play().catch(() => {});
-      this.node = { g, n: { stop: at => setTimeout(() => { if (this.turn === turn) this.el.pause(); }, Math.max(0, at - this.ctx.currentTime) * 1000) } }; return;
+      const { el } = this; el.tap.disconnect(); el.tap.connect(g); el.play().catch(() => {});
+      this.node = { g, n: { stop: at => setTimeout(() => { if (el.on === id) el.pause(); }, Math.max(0, at - this.ctx.currentTime) * 1000) } }; return;
     }
     const [l, r] = rec, b = this.ctx.createBuffer(2, l.length, 44100);
     b.copyToChannel(l, 0); b.copyToChannel(r, 1);
@@ -492,15 +498,15 @@ async function main() {
   };
 
   // ---------- Layout ----------
-  let W, H, S, X0, Y0, wide, dpr = 1, quality = 1, big, ledge, view = [1, 0, 0], open, full;
+  let rows = null, low = 0, W, H, S, X0, Y0, wide, dpr = 1, quality = 1, big, ledge, view = [1, 0, 0], open, full;
   const project = (w, out = {}) => { out.x = X0 - S * w[0] / w[2]; out.y = Y0 + S * w[1] / w[2]; out.d = -w[2]; return out; };
   const unproject = (x, y, d) => [(x - X0) / S * d, (Y0 - y) / S * d, -d];
   function layout() {
-    wide = roomy.matches;
+    wide = roomy.matches; rows = null;
     root.classList.add('gl'); root.classList.toggle('wide', wide);
-    $('controls').hidden = shelf.hidden = deck.hidden = false;
+    $('controls').hidden = shelf.hidden = deck.hidden = false; (wide ? $('controls').parentNode : $('room')).append(nowPlaying);
     if (canDraw && tries <= 20 && wide && notes.parentNode !== canvas) { canvas.append(notes); notes.classList.remove('over'); canvas.requestPaint(); }
-    if (!wide) { if (notes.parentNode === canvas) { canvas.after(notes); live = false; tw = 0; } notes.style.cssText = ''; }
+    if (!wide) { if (notes.previousElementSibling !== $('crate')) { $('crate').after(notes); live = false; tw = 0; } notes.classList.remove('over'); notes.style.cssText = ''; }
     else if (notes.parentNode !== canvas) notes.classList.add('over');
     W = canvas.clientWidth; H = canvas.clientHeight;
     dpr = Math.min(devicePixelRatio || 1, 2) * quality;
@@ -511,13 +517,15 @@ async function main() {
     } else {
       const s = Math.max(H / PIC[1], W / (W > H * 1.5 ? 2700 : 1460)); open = full = [s, Math.min(0, Math.max(W - WIDE * s, W - 2748 * s)), Math.min(0, (H - PIC[1] * s) * 0.6)];
       big = { x: W / 2, y: H * 0.47, side: Math.min(W * 0.74, H * 0.80) };
+      // Him and every record to begin with; then in on the shelf you picked from, with the player in view. The picture frames itself, so there is nothing to drag.
+      if (W <= H * 1.5) { const f = Math.max(H / PIC[1], W / 1790), c = W / 1010; full = [f, W - 2745 * f, (H - PIC[1] * f) / 2]; open = [c, W - 2730 * c, 0]; rows = [H / 2 - 690 * c, H / 2 - 1030 * c]; }
     }
     aim(); wake();
   }
   // The picture slides across when the sleeve is put aside, and the 3D camera goes with it
   function aim() {
-    const k = wide ? pan * pan * (3 - 2 * pan) : 0; view = open.map((v, i) => lerp(v, full[i], k));
-    const over = view[0] * 1.012; view = [over, Math.min(0, Math.max(W - WIDE * over, view[1] + (wide ? tx * -16 : swipe + intro * W * 1.05))), Math.min(0, Math.max(H - PIC[1] * over, view[2] + ty * -5))];
+    const k = pan * pan * (3 - 2 * pan); if (rows) open[2] = lerp(...rows, low * low * (3 - 2 * low)); view = open.map((v, i) => lerp(v, full[i], k));
+    const over = view[0] * 1.012; view = [over, Math.min(0, Math.max(W - WIDE * over, view[1] + tx * -16)), Math.min(0, Math.max(H - PIC[1] * over, view[2] + ty * -5))];
     S = FOCAL * view[0]; X0 = CX * view[0] + view[1]; Y0 = CY * view[0] + view[2];
     big.half = HALF; big.d = HALF * S / (big.side / 2); big.pos = unproject(big.x, big.y, big.d);
     slots = PLACES.map(([, , w], i) => { const q = QUADS[i], x = (q[0][0] + q[1][0]) / 2, y = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4; return unproject(x * view[0] + view[1], y * view[0] + view[2], HALF * 2 * FOCAL / w); });
@@ -528,7 +536,7 @@ async function main() {
   // ---------- What is where ----------
   let cur = 0, from = null, next = null, face = 1, yaw = Math.PI, vel = 0; // face: 0 cover, 1 notes
   let wanted = null, playing = null, armed = 0, motor = 0, spin = [0, 0], hover = -1, over = null, liftK = 0, lift = [0, 0, 0, 0], groove = 0.56, along = 0;
-  let px = 0, py = 0, tx = 0, ty = 0, last = 0, T = 9, awake = 0, lit = 0, clockT = 0, aside = true, down = 1, pan = 1, stowed = true, swipe = 0, swipeTo = null, intro = calm ? 0 : 1, callT = 0;
+  let px = 0, py = 0, tx = 0, ty = 0, last = 0, T = 9, awake = 0, lit = 0, clockT = 0, aside = true, down = 1, pan = 1, stowed = true;
   const pull = new Float32Array(COUNT), here = new Float32Array(COUNT).fill(1), DONE = 3.7;
   // Changing a record. T runs the new one: sleeve off the shelf from 1.3, disc out, disc down.
   // With nothing in hand (always, on a phone) that starts at once, while the old disc goes home on its own clock.
@@ -539,26 +547,28 @@ async function main() {
   const show = i => { shown = i; sections.forEach((s, k) => { s.hidden = k !== i; }); root.classList.toggle('home', i === 0); };
   function select(i, play = true) {
     wake();
-    if (i === cur && next === null) { if (aside && wide) { setAside(false); if (play && !playing && !wanted) cue(buttons()[0].dataset.track); } else if (play) toggle(); else if (wide) flip(1); return; }
+    if (i === cur && next === null) { if (aside && wide) { setAside(false); if (play && !quiet && !playing && !wanted) cue(buttons()[0].dataset.track); } else if (play) toggle(); else if (wide) flip(1); return; }
     if (T < over2()) { next = [i, play]; halt(); return; } // finish the one in hand first, quickly
-    unlift(); halt(); stowed = aside || !wide; if (aside && wide) down = 0; from = cur; cur = i; next = null; count('Record', sections[i].getAttribute('aria-label')); T = calm ? 9 : stowed ? 1.3 : 0; home = stowed ? 0 : 9; swipeTo = 0; face = 1; along = 0; aside = false;
-    if (calm) { from = null; yaw = Math.PI; down = pan = 0; } if (calm || !wide) show(i);
-    [...shelf.children].forEach((b, k) => b.setAttribute('aria-current', k === i));
-    if (play) cue(sections[i].querySelector('.play').dataset.track); else label();
+    unlift(); halt(); stowed = aside || !wide; if (aside && wide) down = 0; from = cur; cur = i; next = null; count('Record', sections[i].getAttribute('aria-label')); T = calm ? 9 : stowed ? 1.3 : 0; home = stowed ? 0 : 9; face = 1; along = 0; aside = false;
+    if (calm) { from = null; yaw = Math.PI; down = pan = 0; low = i > 4 ? 1 : 0; } if (calm || !wide) show(i);
+    mark(i);
+    if (play && !quiet) cue(sections[i].querySelector('.play').dataset.track); else label();
   }
   const buttons = () => [...sections[cur].querySelectorAll('.play')];
   const nameOf = id => notes.querySelector(`[data-track="${id}"]`).textContent;
   function label() {
     const on = wanted ?? playing;
     notes.querySelectorAll('.play').forEach(b => b.setAttribute('aria-pressed', b.dataset.track === on));
-    nowPlaying.textContent = playing ? `Playing: ${nameOf(playing)}` : wanted ? `Loading ${sections[cur].getAttribute('aria-label')}` : '';
+    nowPlaying.textContent = playing ? `Playing: ${nameOf(playing)}` : wanted ? `Loading ${sections[cur].getAttribute('aria-label')}` : ''; nowPlaying.title = on ? 'Stop the music' : ''; nowPlaying.hidden = !on;
     deck.textContent = deck.title = on ? 'Stop the record' : 'Play this record';
-    turn.textContent = face ? 'See the Cover' : 'See the Tracks'; turn.hidden = aside; away.textContent = aside ? (cur ? `Back to ${sections[cur].getAttribute('aria-label')}` : 'About Nick') : 'Put It Back'; root.classList.toggle('looking', aside);
+    turn.textContent = face ? 'See the Cover' : 'See the Tracks'; turn.hidden = aside; away.textContent = aside ? (cur ? `Back to ${sections[cur].getAttribute('aria-label')}` : 'How I Build') : 'Put It Back'; root.classList.toggle('looking', aside);
   }
-  function cue(id) { sound.unlock(); sound.stop(); playing = null; wanted = id; along = 0; sound.load(id); sound.ready(id); label(); wake(); }
-  sound.ended = id => { if (playing !== id) return; const all = buttons(), n = all.findIndex(b => b.dataset.track === id); cue(all[(n + 1) % all.length].dataset.track); }; // a side plays through
-  function halt() { if (!sound.node) sound.el?.pause(); sound.stop(); playing = wanted = null; label(); wake(); }
-  function toggle() { if (playing || wanted) halt(); else cue(buttons()[0].dataset.track); }
+  let quiet = false; // stop the music and it stays off as you look through the records, until you press play
+  const hush = () => { quiet = true; halt(); };
+  function cue(id) { quiet = false; sound.unlock(); sound.stop(); playing = null; wanted = id; along = 0; sound.load(id); sound.ready(id); label(); wake(); }
+  sound.ended = id => { if (playing !== id) return; const all = buttons(), n = all.findIndex(b => b.dataset.track === id), to = all[(n + 1) % all.length].dataset.track; cue(to); if (document.hidden && sound.buffers[to]?.src) { playing = to; wanted = null; sound.start(to); label(); } }; // a side plays through, and carries on in a pocket
+  function halt() { sound.stop(); playing = wanted = null; label(); wake(); }
+  function toggle() { if (playing || wanted) hush(); else cue(buttons()[0].dataset.track); }
   function flip(to = 1 - face) { if (to !== face) vel += to ? -2.4 : 2.4; face = to; unlift(); label(); if (calm) yaw = Math.PI * face; wake(1500); }
   function setAside(to = !aside) { aside = to; if (!to) face = 1; unlift(); label(); if (calm) down = pan = aside ? 1 : 0; wake(1500); }
   const unlift = () => { over?.classList.remove('on'); over = null; };
@@ -722,13 +732,12 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
     const hold = !stowed && from !== null && T >= 0.27 && T < 0.3 && armed > 0.02; // nobody lifts a record from under the needle
     if (T < DONE + 1 && !hold) T += dt * (next ? 3.2 : 1.12);
     if (home < 1 && armed < 0.25) home = Math.min(1, home + dt * 1.75); // the needle is up, so the old disc can go
-    if (swipeTo !== null) { swipe += (swipeTo - swipe) * ease(5); if (Math.abs(swipe) < 0.3) { swipe = 0; swipeTo = null; } }
     if (T > 1.32 && shown !== cur) show(cur);
     if (from !== null && (stowed ? home === 1 : T > 2.2)) from = null;
     if (next && T >= over2()) { const [i, play] = next; next = null; T = DONE + 1; from = null; if (i !== cur) select(i, play); else if (play) toggle(); }
     if (!calm) clockT += dt;
     down += ((aside ? 1 : 0) - down) * ease(4.5); if (Math.abs((aside ? 1 : 0) - down) < 0.002) down = aside ? 1 : 0;
-    pan += ((aside ? 1 : 0) - pan) * ease(2.6); callT += dt; intro *= Math.exp(-dt * (callT > 0.6 ? 1.15 : 0)); if (intro < 0.002) intro = 0; deckOver += ((deckHot ? 1 : 0) - deckOver) * ease(10);
+    pan += ((aside ? 1 : 0) - pan) * ease(2.6); { const to = cur > 4 ? 1 : 0; low += (to - low) * ease(3.2); if (Math.abs(to - low) < 0.002) low = to; } deckOver += ((deckHot ? 1 : 0) - deckOver) * ease(10);
     if (!calm) live1(dt); tx += (px - tx) * ease(4); ty += (py - ty) * ease(4); aim();
     if (T < 2.62) { yaw = 0; vel = -2.4; } else { for (let k = 0; k < 4; k++) { vel += (((aside || down > 0.3 ? 0 : Math.PI * face) - yaw) * 58 - vel * 11.6) * dt / 4; yaw += vel * dt / 4; } }
     for (let i = 0; i < COUNT; i++) { pull[i] += ((i === hover && next === null ? 1 : 0) - pull[i]) * ease(i === hover ? 9 : 7); if (pull[i] < 0.003) pull[i] = 0; }
@@ -742,7 +751,7 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
     armed = clamp01(armed + dt * (on && landed ? (wide ? 0.85 : 1.5) : stowed ? -4 : -1.7));
     if (wanted && armed === 1 && sound.has(wanted)) { playing = wanted; wanted = null; sound.start(playing); label(); }
   }
-  const busy = () => T < DONE + 1 || home < 1 || swipeTo !== null || down % 1 > 0 || Math.abs(pan - (aside ? 1 : 0)) > 0.002 || intro > 0 || armed % 1 > 0 || liftK % 1 > 0.004 || pull.some(v => v > 0 && v < 0.997) || Math.abs(vel) > 1e-3 || moving() || Math.abs(px - tx) + Math.abs(py - ty) > 2e-3;
+  const busy = () => T < DONE + 1 || home < 1 || low % 1 > 0 || down % 1 > 0 || Math.abs(pan - (aside ? 1 : 0)) > 0.002 || armed % 1 > 0 || liftK % 1 > 0.004 || pull.some(v => v > 0 && v < 0.997) || Math.abs(vel) > 1e-3 || moving() || Math.abs(px - tx) + Math.abs(py - ty) > 2e-3;
 
   let slow = 0, drawn = 0, deckHot = false;
   function frame(now) {
@@ -795,7 +804,7 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
     else if (!hit && onSleeve(e)) flip();
   }, true);
   function act(el) {
-    if (el.dataset.track) { const id = el.dataset.track; if (playing === id || wanted === id) halt(); else { cue(id); count('Track', nameOf(id)); } }
+    if (el.dataset.track) { const id = el.dataset.track; if (playing === id || wanted === id) hush(); else { cue(id); count('Track', nameOf(id)); } }
     else el.click(); // a real link click, so new tabs and mail behave as usual
   }
   notes.addEventListener('click', e => { const b = e.target.closest?.('.play'); if (b && !(live && e.isTrusted && e.detail)) { const s = ids.indexOf(b.closest('section').dataset.r); if (s === cur) act(b); } });
@@ -803,15 +812,26 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
   notes.addEventListener('focusout', unlift);
   turn.onclick = () => flip(); away.onclick = () => setAside();
   deck.onclick = () => toggle(); deck.onpointerenter = () => { deckHot = true; wake(); }; deck.onpointerleave = () => { deckHot = false; wake(); };
-  // on a phone, drag the picture sideways to look around the room
-  let drag = null; const box = $('room');
-  box.addEventListener('pointerdown', e => { if (!wide) { swipe = Math.min(-open[1], swipe + intro * W * 1.05); intro = 0; swipeTo = null; drag = [e.clientX, swipe, false]; } });
-  addEventListener('pointermove', e => { if (!drag) return; const d = e.clientX - drag[0]; if (Math.abs(d) > 8) drag[2] = true; if (drag[2]) { swipe = Math.max(0, Math.min(-open[1], drag[1] + d)); wake(); } });
-  for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { const d = drag; drag = null; if (d?.[2]) box.addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); }, { capture: true, once: true }), setTimeout(() => box.dispatchEvent(new Event('click')), 0); });
+  // On a phone the records are also laid out under the picture, to flick through and press; the notes for the one you pick are right below.
+  const spot = i => (i ? sections[i].querySelector('.where').textContent.split(',')[0] : 'How I Build'), crate = document.createElement('nav'), onward = document.createElement('button'), top = () => scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' });
+  const thumb = i => Object.assign(new Image(), { src: `art/thumb-${ids[i]}.webp`, alt: '', width: 192, height: 192 });
+  crate.id = 'crate'; crate.setAttribute('aria-label', 'Records'); onward.id = 'onward'; onward.type = 'button'; $('room').after(crate); notes.after(onward);
+  ids.forEach((id, i) => { const b = document.createElement('button'), name = document.createElement('span'); b.type = 'button'; name.textContent = spot(i); b.append(thumb(i), name); b.onclick = () => select(i); crate.append(b); });
+  onward.onclick = () => { select((shown + 1) % COUNT); top(); };
+  canvas.addEventListener('click', () => { if (!wide) setAside(); }); // press the picture to step back, or in
+  function mark(i) {
+    [...shelf.children, ...crate.children].forEach((b, k) => b.setAttribute('aria-current', k % COUNT === i));
+    const b = crate.children[i], n = (i + 1) % COUNT, words = document.createElement('span'), t = document.createElement('b'); crate.scrollTo({ left: b.offsetLeft - (crate.clientWidth - b.offsetWidth) / 2, behavior: calm ? 'auto' : 'smooth' });
+    t.textContent = sections[n].getAttribute('aria-label'); words.append(n ? 'Next Record' : 'Back to the Start', t, n ? sections[n].querySelector('.where').textContent : spot(0)); onward.replaceChildren(thumb(n), words);
+  }
+  // The places named in the introduction pull out their own record
+  const named = e => ids.indexOf(e.target.closest?.('a[href^="#"]')?.hash.slice(1));
+  document.addEventListener('click', e => { const i = named(e); if (i < 0) return; e.preventDefault(); hover = -1; select(i); if (!wide) top(); });
+  for (const [n, on] of [['pointerover', 1], ['pointerout', 0], ['focusin', 1], ['focusout', 0]]) document.addEventListener(n, e => { const i = named(e); if (i >= 0) { hover = on ? i : -1; wake(1500); } });
 
   ids.forEach((id, i) => {
     const b = document.createElement('button'); b.type = 'button';
-    b.setAttribute('aria-label', sections[i].getAttribute('aria-label')); b.setAttribute('aria-current', i === 0);
+    b.setAttribute('aria-label', `${sections[i].getAttribute('aria-label')}, ${spot(i)}`); b.dataset.tip = `${sections[i].getAttribute('aria-label')}\n${i ? sections[i].querySelector('.where').textContent : spot(0)}`;
     b.onpointerenter = e => { if (e.pointerType === 'mouse') { hover = i; sound.load(sections[i].querySelector('.play').dataset.track); } wake(1200); }; b.onpointerleave = () => { hover = -1; wake(1500); };
     b.onfocus = () => { if (b.matches(':focus-visible')) hover = i; wake(1200); }; b.onblur = () => { hover = -1; wake(1500); };
     b.onclick = () => { hover = -1; select(i); };
@@ -819,21 +839,22 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
   });
 
   Object.values(bits).forEach(b => b.close());
-  { const home = sections[0], card = $('card'); for (const q of ['h1', '.role', '.line', '.reach']) card.append(home.querySelector(q).cloneNode(true)); }
+  { const home = sections[0], card = $('card'); for (const q of ['h1', '.role', '.line', '.who', '.reach']) card.append(home.querySelector(q).cloneNode(true)); }
   for (let i = 0; i < COUNT; i++) paint(i);
   gl.activeTexture(gl.TEXTURE0 + UNIT.covers); gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
-  layout(); show(0); setLights(night); label();
+  layout(); show(0); mark(0); setLights(night); label();
   let sizing; addEventListener('resize', () => { clearTimeout(sizing); sizing = setTimeout(layout, 80); });
   dusk.addEventListener('change', e => setLights(e.matches));
-  document.addEventListener('visibilitychange', () => wake());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && playing) sound.ctx.resume(); wake(); });
   canvas.addEventListener('webglcontextlost', () => { sound.ctx && sound.stop(); plain(); });
-  addEventListener('keydown', e => { if (e.key === 'Escape') halt(); });
+  addEventListener('keydown', e => { if (e.key === 'Escape') hush(); });
+  nowPlaying.onclick = hush;
   window.room = { select, flip, setAside, lights: setLights, him, step: dt => { advance(dt); }, draw, steady: false, get state() { return { live, T, cur, shown, face, yaw, playing, wanted, armed, quality, aside, down, lit: !!lit, M: !!M, over: over?.textContent }; } };
   last = performance.now(); requestAnimationFrame(frame);
 }
 
 function plain() { // anything unexpected: back to the page as written
   root.classList.remove('gl', 'wide', 'home', 'lit'); $('controls').hidden = shelf.hidden = deck.hidden = true;
-  document.querySelector('#room').after(notes); notes.style.cssText = ''; sections.forEach(s => { s.hidden = false; });
+  $('room').after(notes); nowPlaying.hidden = true; $('crate')?.remove(); $('onward')?.remove(); notes.style.cssText = ''; sections.forEach(s => { s.hidden = false; });
 }
 main().catch(err => { console.error(err); plain(); });

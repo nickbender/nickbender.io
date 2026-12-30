@@ -9,6 +9,8 @@ A desk, a window, and a record collection. Plain HTML, CSS and JavaScript: no fr
 - `site/band.js` composes stand-in music in a worker, for any track without a recording.
 - `site/music/` is where recordings go. Point a track at one with `data-src="music/name.m4a"` on its button. Nothing is fetched until it is played, a side plays through, and a file that will not load falls back to `band.js`.
 
+On a phone the records also sit in a row under the picture (`site/art/thumb-*.webp`, small copies of the sleeves), with the notes for the one you pick below. If you change a cover in `covers.js`, redo its thumbnail.
+
 Light and dark follow the system setting.
 
 To add a track: add an `<li>` with a `data-track` in `index.html` and either a recording (`data-src`) or an entry with that id in `tracks` in `band.js`. To add a record: add a `<section data-r>`, its colours in `style.css`, its label and place on the shelf in `room.js`, and its cover in `covers.js`.
