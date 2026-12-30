@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://nickbender.io/sitemap.xml

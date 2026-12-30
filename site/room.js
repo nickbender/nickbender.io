@@ -536,7 +536,7 @@ async function main() {
   // ---------- What is where ----------
   let cur = 0, from = null, next = null, face = 1, yaw = Math.PI, vel = 0; // face: 0 cover, 1 notes
   let wanted = null, playing = null, armed = 0, motor = 0, spin = [0, 0], hover = -1, over = null, liftK = 0, lift = [0, 0, 0, 0], groove = 0.56, along = 0;
-  let px = 0, py = 0, tx = 0, ty = 0, last = 0, T = 9, awake = 0, lit = 0, clockT = 0, aside = true, down = 1, pan = 1, stowed = true;
+  let px = 0, py = 0, tx = 0, ty = 0, last = 0, T = 9, awake = 0, lit = 0, clockT = 0, aside = true, down = 1, pan = 1, stowed = true, linger = 0;
   const pull = new Float32Array(COUNT), here = new Float32Array(COUNT).fill(1), DONE = 3.7;
   // Changing a record. T runs the new one: sleeve off the shelf from 1.3, disc out, disc down.
   // With nothing in hand (always, on a phone) that starts at once, while the old disc goes home on its own clock.
@@ -550,7 +550,7 @@ async function main() {
     if (i === cur && next === null) { if (aside && wide) { setAside(false); if (play && !quiet && !playing && !wanted) cue(buttons()[0].dataset.track); } else if (play) toggle(); else if (wide) flip(1); return; }
     if (T < over2()) { next = [i, play]; halt(); return; } // finish the one in hand first, quickly
     unlift(); halt(); stowed = aside || !wide; if (aside && wide) down = 0; from = cur; cur = i; next = null; count('Record', sections[i].getAttribute('aria-label')); T = calm ? 9 : stowed ? 1.3 : 0; home = stowed ? 0 : 9; face = 1; along = 0; aside = false;
-    if (calm) { from = null; yaw = Math.PI; down = pan = 0; low = i > 4 ? 1 : 0; } if (calm || !wide) show(i);
+    if (calm) { from = null; yaw = Math.PI; down = pan = 0; low = i > 4 ? 1 : 0; if (!wide) { aside = true; pan = down = 1; } } if (calm || !wide) show(i);
     mark(i);
     if (play && !quiet) cue(sections[i].querySelector('.play').dataset.track); else label();
   }
@@ -735,9 +735,11 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
     if (T > 1.32 && shown !== cur) show(cur);
     if (from !== null && (stowed ? home === 1 : T > 2.2)) from = null;
     if (next && T >= over2()) { const [i, play] = next; next = null; T = DONE + 1; from = null; if (i !== cur) select(i, play); else if (play) toggle(); }
+    // On a phone, once the record is turning (or you've asked for quiet), hold on it a moment, then step back to the whole room
+    if (!wide && !aside && !next && T >= DONE && home === 1 && !wanted) { if ((linger += dt) > 3) setAside(true); } else linger = 0;
     if (!calm) clockT += dt;
     down += ((aside ? 1 : 0) - down) * ease(4.5); if (Math.abs((aside ? 1 : 0) - down) < 0.002) down = aside ? 1 : 0;
-    pan += ((aside ? 1 : 0) - pan) * ease(2.6); { const to = cur > 4 ? 1 : 0; low += (to - low) * ease(3.2); if (Math.abs(to - low) < 0.002) low = to; } deckOver += ((deckHot ? 1 : 0) - deckOver) * ease(10);
+    pan += ((aside ? 1 : 0) - pan) * ease(aside && !wide ? 1.5 : 2.6); { const to = cur > 4 ? 1 : 0; low += (to - low) * ease(3.2); if (Math.abs(to - low) < 0.002) low = to; } deckOver += ((deckHot ? 1 : 0) - deckOver) * ease(10);
     if (!calm) live1(dt); tx += (px - tx) * ease(4); ty += (py - ty) * ease(4); aim();
     if (T < 2.62) { yaw = 0; vel = -2.4; } else { for (let k = 0; k < 4; k++) { vel += (((aside || down > 0.3 ? 0 : Math.PI * face) - yaw) * 58 - vel * 11.6) * dt / 4; yaw += vel * dt / 4; } }
     for (let i = 0; i < COUNT; i++) { pull[i] += ((i === hover && next === null ? 1 : 0) - pull[i]) * ease(i === hover ? 9 : 7); if (pull[i] < 0.003) pull[i] = 0; }
@@ -818,7 +820,7 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
   crate.id = 'crate'; crate.setAttribute('aria-label', 'Records'); onward.id = 'onward'; onward.type = 'button'; $('room').after(crate); notes.after(onward);
   ids.forEach((id, i) => { const b = document.createElement('button'), name = document.createElement('span'); b.type = 'button'; name.textContent = spot(i); b.append(thumb(i), name); b.onclick = () => select(i); crate.append(b); });
   onward.onclick = () => { select((shown + 1) % COUNT); top(); };
-  canvas.addEventListener('click', () => { if (!wide) setAside(); }); // press the picture to step back, or in
+  canvas.addEventListener('click', () => { if (!wide) setAside(); }); // or press the picture to go in or back
   function mark(i) {
     [...shelf.children, ...crate.children].forEach((b, k) => b.setAttribute('aria-current', k % COUNT === i));
     const b = crate.children[i], n = (i + 1) % COUNT, words = document.createElement('span'), t = document.createElement('b'); crate.scrollTo({ left: b.offsetLeft - (crate.clientWidth - b.offsetWidth) / 2, behavior: calm ? 'auto' : 'smooth' });
