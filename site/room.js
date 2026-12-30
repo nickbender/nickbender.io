@@ -364,7 +364,7 @@ const sound = {
 };
 
 async function main() {
-  if (!gl || !window.OffscreenCanvas) return; // the plain page is already complete
+  if (!gl || !window.OffscreenCanvas) return plain(); // the page as written is already complete
   await Promise.all([`700 40px ${FONT}`, ...ids.slice(1).map(id => `400 40px "t-${id}"`)].map(f => document.fonts.load(f, 'a').catch(() => {})));
 
   const cover = program(COVER), scene = program(SCENE), cel = program(PAINT_F, PAINT_V);
