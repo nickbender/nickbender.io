@@ -223,7 +223,10 @@ precision highp float; precision highp int; precision highp sampler2DArray; in v
 uniform sampler2D art,sky,mask,nightMap; uniform highp sampler2DArray covers; uniform int kind,layer; uniform float night,time,beat; uniform vec4 view,birds,call;
 ${NOISE}
 vec3 lightAt(vec2 p){ return mix(vec3(1.),texture(nightMap,p/vec2(${WIDE}.,1449.)).rgb*2.5,night); }
-float bird(vec2 p,float f){ p.x=abs(p.x); float y=p.x*(.55*f)-p.x*p.x*.045*(1.+f); return smoothstep(1.5,.5,abs(p.y+y)-.55*(1.-p.x/11.))*step(p.x,10.); }
+float limb(vec2 p,vec2 a,vec2 b,float w0,float w1){ vec2 d=b-a; float h=clamp(dot(p-a,d)/dot(d,d),0.,1.); return smoothstep(.55,-.55,length(p-a-d*h)-mix(w0,w1,h)); }
+float bird(vec2 p,float f,float g){ // a body and two jointed wings: the tip trails behind the arm
+  float body=limb(p,vec2(-3.6,.5),vec2(3.4,-.3),.7,1.25); p.x=abs(p.x); vec2 a=vec2(.6,-.4), e=a+7.*vec2(cos(f),-sin(f)), t=e+9.*vec2(cos(g),-sin(g));
+  return max(body,max(limb(p,a,e,1.25,1.),limb(p,e,t,1.,.25))); }
 // His eyelid, in the pixels of the head picture: skin comes down over the eye with the lash line on its edge, and the lower lid rises a little to meet it.
 vec3 blink(vec3 c,vec2 p,float b){
   float x=p.x, up=197.7+pow((x-71.)/23.,2.)*4.5, lo=213.4-pow((x-73.5)/19.5,2.)*10.5, shut=210.2-pow((x-75.)/19.,2.)*6.5;
@@ -247,7 +250,8 @@ void main(){
       c=mix(c,vec3(.62,.56,.50),smoothstep(1.3,.5,abs(r-w.z*(.60+.14*beat)))*on*beat*.75); c=mix(c,vec3(.09,.06,.055),smoothstep(1.5,.6,abs(r-w.z*(.76+.12*beat)))*(1.-on*.6)*beat*.9); } // a loose light line and a dark one ride out with the cone
     if(m.r>.003){ // sky: clouds drifting, a few birds, stars after dark
       vec2 q=vec2((at.x-236.)/1800.+time*.0016,at.y/480.); vec3 s=texture(sky,q).rgb;
-      for(int i=0;i<5;i++){ float k=float(i); vec2 b=birds.xy+vec2(-k*31.+k*k*4.,(mod(k,2.)*2.-1.)*k*9.+4.*sin(time*.7+k)); s=mix(s,vec3(.36,.28,.27),bird((at-b)/(1.15-.08*k),sin(time*7.+k*1.9)*.8+.2)*birds.z); }
+      for(int i=0;i<5;i++){ float k=float(i); vec2 b=birds.xy+vec2(-k*44.+k*k*4.,(mod(k,2.)*2.-1.)*k*11.+4.*sin(time*.7+k)); float n=floor(time*14.)/14., w=n*(9.5+.5*k)+k*1.9, go=smoothstep(-.35,.15,sin(n*.8+k*1.3)), f=mix(.16,.12+.78*sin(w),go), t=mix(-.12,-.18+.85*sin(w-1.),go); b.y+=1.6*sin(w)*go; // beats in bursts, then glides
+        s=mix(s,vec3(.36,.28,.27),bird((at-b)/(1.05-.09*k),f,t)*birds.z); }
       if(night>0.){ vec2 g=at/23., n=floor(g); float h=hash(n); vec2 w=fract(g)-.25-.5*vec2(hash(n+3.),hash(n+8.)); s+=step(.83,h)*smoothstep(.10*h,.02,length(w))*night*2.6*(.6+.4*sin(time*1.6+h*80.))*smoothstep(330.,60.,at.y); }
       c=mix(c,s,m.r); }
     vec3 l=lightAt(at);
