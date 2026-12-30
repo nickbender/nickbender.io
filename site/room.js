@@ -183,7 +183,7 @@ void shadeAt(vec2 px,inout vec4 c){
   bool high=false;
   for(int i=0;i<2;i++) if(dInfo[i].w>.5){
     vec3 a=(EYE-dPos[i])*dR[i], b=rd*dR[i]; float t=-a.z/b.z; vec2 q=(a+b*t).xy/dInfo[i].x; float r=length(q);
-    if(t>0.&&t<best&&r<1.&&r>.022){ best=t; high=dPos[i].y>${(PLATTER[1] + 0.02).toFixed(4)}; float near=smoothstep(.10,.0,dPos[i].y-(0.)-1.*(${PLATTER[1].toFixed(5)})); c=vec4(vinyl(q,-b,dR[i],dInfo[i],t/S/dInfo[i].x/max(abs(b.z),.2),mix(hand(),desk(),near)),1.); }
+    if(t>0.&&t<best&&r<1.&&r>.022){ best=t+.034; high=dPos[i].y>${(PLATTER[1] + 0.02).toFixed(4)}; float near=smoothstep(.10,.0,dPos[i].y-(0.)-1.*(${PLATTER[1].toFixed(5)})); c=vec4(vinyl(q,-b,dR[i],dInfo[i],t/S/dInfo[i].x/max(abs(b.z),.2),mix(hand(),desk(),near)),1.); }
   }
   if(!high) armAt(px,c);
   for(int i=0;i<sleeves;i++) if(!sheet(i,px+wob,c,best)&&dot(sSmear[i],sSmear[i])>4.){
