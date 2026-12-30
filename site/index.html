@@ -14,7 +14,26 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="modulepreload" href="room.js">
+  <link rel="modulepreload" href="covers.js">
+  <link rel="modulepreload" href="band.js">
   <link rel="stylesheet" href="style.css">
+  <script>
+    // Nothing shows until it can all show together. On a phone that is the words, the row of records and a painted still of the
+    // room (art/still-*.webp), which the live one replaces without moving; on a bigger screen it is the live room itself.
+    {
+      const c = document.documentElement.classList, phone = !matchMedia('(min-width: 1020px) and (min-height: 620px)').matches, night = matchMedia('(prefers-color-scheme: dark)').matches;
+      window.WebGL2RenderingContext && c.add('wait');
+      if (window.WebGL2RenderingContext && phone) { c.add('gl', 'home', 'early'); c.toggle('night', night); }
+      window.ready = () => c.remove('wait');
+      setTimeout(ready, phone ? 2500 : 5000);
+      window.sight = () => { if (!phone) return;
+        document.querySelectorAll('#crate button').forEach((b, i) => { b.onclick = () => { window.early = i; }; }); // pressed before the room is up: kept for it
+        const still = new Image(); still.src = `art/still-${night ? 'night' : 'day'}.webp`;
+        Promise.allSettled([still, ...document.querySelectorAll('#crate img')].map(i => i.decode()).concat(document.fonts.load('700 1em "Schibsted Grotesk"'))).then(ready);
+      };
+    }
+  </script>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="f78da3ba-bb1e-4f72-8aca-8a423053d798" data-domains="nickbender.io,www.nickbender.io"></script>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "ProfilePage", "url": "https://nickbender.io/", "mainEntity": {"@type": "Person", "name": "Nick Bender", "url": "https://nickbender.io/", "image": "https://nickbender.io/card.jpg", "jobTitle": "Director of Engineering", "worksFor": {"@type": "Organization", "name": "Wistia", "url": "https://wistia.com/"}, "address": {"@type": "PostalAddress", "addressLocality": "Boise", "addressRegion": "ID", "addressCountry": "US"}, "email": "mailto:nickbender@hey.com", "alumniOf": {"@type": "CollegeOrUniversity", "name": "Boise State University"}, "knowsAbout": ["Engineering leadership", "AI agents", "Software architecture", "Video software", "Ruby on Rails", "Swift"], "sameAs": ["https://www.linkedin.com/in/nickbender35/", "https://github.com/nickbender"]}}</script>
 </head>
@@ -26,14 +45,25 @@
     <div id="card"></div>
   </div>
 
+  <nav id="crate" aria-label="Records">
+    <button type="button" aria-current="true"><img src="art/thumb-home.webp" alt="" width="192" height="192"><span>How I Build</span></button>
+    <button type="button"><img src="art/thumb-wistia.webp" alt="" width="192" height="192"><span>Wistia</span></button>
+    <button type="button"><img src="art/thumb-huckleberry.webp" alt="" width="192" height="192"><span>Huckleberry</span></button>
+    <button type="button"><img src="art/thumb-mylife.webp" alt="" width="192" height="192"><span>MyLife</span></button>
+    <button type="button"><img src="art/thumb-ibm.webp" alt="" width="192" height="192"><span>IBM</span></button>
+    <button type="button"><img src="art/thumb-a10.webp" alt="" width="192" height="192"><span>A10 Networks</span></button>
+    <button type="button"><img src="art/thumb-uceem.webp" alt="" width="192" height="192"><span>Uceem</span></button>
+  </nav>
+  <script>sight()</script>
+
   <main id="notes" drawable>
-    <section data-r="home" aria-label="Worth Building">
+    <section data-r="home" aria-label="Good Problems">
       <h1>Nick Bender</h1>
       <p class="role">Director of Engineering at <a target="_blank" rel="noopener" href="https://wistia.com/">Wistia</a>, working on <a target="_blank" rel="noopener" href="https://mochine.ai/">Mochine</a> from Boise, Idaho</p>
       <p class="line">There’s never been a better time to make things.</p>
       <p class="who">I build products a business can grow on, and the teams of people and agents behind them. Before <a href="#wistia">Wistia</a>, I worked at <a href="#huckleberry">Huckleberry</a>, <a href="#mylife">MyLife</a>, <a href="#ibm">IBM</a>, <a href="#a10">A10 Networks</a> and <a href="#uceem">Uceem</a>.</p>
-      <h2 class="title">Worth Building</h2>
-      <p class="say">Software should take work off people’s hands. The best of it starts small, gets shown early, and comes from a few people who care. Agents do more of the building now, so people can decide what’s worth building.</p>
+      <h2 class="title">Good Problems</h2>
+      <p class="say">Software should take work off people’s hands. The best of it starts small, gets shown early, and comes from a few people who care. Agents do more of the building now, which leaves people the good problems.</p>
       <ol>
         <li><span class="no">A1</span><h3><button type="button" class="play" data-track="agents" data-src="music/agents.m4a">Agents</button></h3><p>Handing over a whole job, and learning what a good handoff is.</p></li>
         <li><span class="no">A2</span><h3><button type="button" class="play" data-track="first-versions" data-src="music/first-versions.m4a">First Versions</button></h3><p>A working version by Friday settles what a plan only starts.</p></li>

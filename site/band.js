@@ -288,7 +288,7 @@ function perform(o, p) {
 // chords, its own lead, and its own weather.
 const NINE = [0, 2, 4, 6, 8], SEVEN = [0, 2, 4, 6], OPEN = [0, 4, 6, 9];
 export const tracks = {
-  // ===== Worth Building =====
+  // ===== Good Problems =====
   'small-teams': { bpm: 74, root: 55, swing: 0.22, prog: [3, 0, 1, 4], air: { birds: 0.5 }, // porch guitar, early
     drums: { K: ['8.....5...7.....', '0111'], s: ['....6.......6...', '0111'], h: ['4.3.4.3.4.3.4.32', '0011'] },
     parts: [{ i: 'nylon', arp: [0, 2, 3, 4, 2, 3, 1, 2], t: NINE, v: 0.34, p: -0.2 }, { i: 'upright', on: '0111', bass: [[0, 0, 6], [7, 4, 2], [10, 0, 4]], v: 0.44 }, { i: 'whistle', on: '0101', o: 1, v: 0.16, p: 0.25, tune: '0:4:6 8:5:3 12:7:4|0:4:10|0:3:4 4:4:4 8:5:6|2:4:4 8:1:7' }],

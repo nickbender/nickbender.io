@@ -518,7 +518,7 @@ async function main() {
       const s = Math.max(H / PIC[1], W / (W > H * 1.5 ? 2700 : 1460)); open = full = [s, Math.min(0, Math.max(W - WIDE * s, W - 2748 * s)), Math.min(0, (H - PIC[1] * s) * 0.6)];
       big = { x: W / 2, y: H * 0.47, side: Math.min(W * 0.74, H * 0.80) };
       // Him and every record to begin with; then in on the shelf you picked from, with the player in view. The picture frames itself, so there is nothing to drag.
-      if (W <= H * 1.5) { const f = Math.max(H / PIC[1], W / 1790), c = W / 1010; full = [f, W - 2745 * f, (H - PIC[1] * f) / 2]; open = [c, W - 2730 * c, 0]; rows = [H / 2 - 690 * c, H / 2 - 1030 * c]; }
+      if (W <= H * 2.2) { const f = Math.max(H / PIC[1], W / 1790), c = W / 1010; full = [f, W - 2745 * f, (H - PIC[1] * f) / 2]; open = [c, W - 2730 * c, 0]; rows = [H / 2 - 690 * c, H / 2 - 1030 * c]; }
     }
     aim(); wake();
   }
@@ -544,7 +544,7 @@ async function main() {
   const wake = (ms = 700) => { awake = Math.max(awake, performance.now() + ms); };
 
   let shown = 0;
-  const show = i => { shown = i; sections.forEach((s, k) => { s.hidden = k !== i; }); root.classList.toggle('home', i === 0); };
+  const show = i => { shown = i; sections.forEach((s, k) => { s.hidden = k !== i; }); root.classList.toggle('home', i === 0); root.classList.remove('early'); };
   function select(i, play = true) {
     wake();
     if (i === cur && next === null) { if (aside && wide) { setAside(false); if (play && !quiet && !playing && !wanted) cue(buttons()[0].dataset.track); } else if (play) toggle(); else if (wide) flip(1); return; }
@@ -759,7 +759,7 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
   function frame(now) {
     requestAnimationFrame(frame);
     const gap = now - last; last = now; if (gap > 1000) return;
-    if (!lit) { lit = now; root.classList.add('lit'); }
+    if (!lit) { lit = now; root.classList.add('lit'); window.ready?.(); }
     // drop resolution rather than stutter; the text stays sharp as an overlay
     if (now - lit > 3000 && !window.room.steady && gap > 30 && busy()) { if (++slow > 45 && quality > 0.7) { quality *= 0.82; slow = 0; if (live && quality < 0.6) giveUp(); layout(); } } else slow = Math.max(0, slow - 0.5);
     if (!window.room.steady) advance(Math.max(0, Math.min(0.04, gap / 1000)));
@@ -815,10 +815,10 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
   turn.onclick = () => flip(); away.onclick = () => setAside();
   deck.onclick = () => toggle(); deck.onpointerenter = () => { deckHot = true; wake(); }; deck.onpointerleave = () => { deckHot = false; wake(); };
   // On a phone the records are also laid out under the picture, to flick through and press; the notes for the one you pick are right below.
-  const spot = i => (i ? sections[i].querySelector('.where').textContent.split(',')[0] : 'How I Build'), crate = document.createElement('nav'), onward = document.createElement('button'), top = () => scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' });
+  const spot = i => (i ? sections[i].querySelector('.where').textContent.split(',')[0] : 'How I Build'), crate = $('crate'), onward = document.createElement('button'), top = () => scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' });
   const thumb = i => Object.assign(new Image(), { src: `art/thumb-${ids[i]}.webp`, alt: '', width: 192, height: 192 });
-  crate.id = 'crate'; crate.setAttribute('aria-label', 'Records'); onward.id = 'onward'; onward.type = 'button'; $('room').after(crate); notes.after(onward);
-  ids.forEach((id, i) => { const b = document.createElement('button'), name = document.createElement('span'); b.type = 'button'; name.textContent = spot(i); b.append(thumb(i), name); b.onclick = () => select(i); crate.append(b); });
+  onward.id = 'onward'; onward.type = 'button'; notes.after(onward);
+  [...crate.children].forEach((b, i) => { b.onclick = () => select(i); });
   onward.onclick = () => { select((shown + 1) % COUNT); top(); };
   canvas.addEventListener('click', () => { if (!wide) setAside(); }); // or press the picture to go in or back
   function mark(i) {
@@ -852,11 +852,12 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
   addEventListener('keydown', e => { if (e.key === 'Escape') hush(); });
   nowPlaying.onclick = hush;
   window.room = { select, flip, setAside, lights: setLights, him, step: dt => { advance(dt); }, draw, steady: false, get state() { return { live, T, cur, shown, face, yaw, playing, wanted, armed, quality, aside, down, lit: !!lit, M: !!M, over: over?.textContent }; } };
+  if (window.early) select(window.early, false);
   last = performance.now(); requestAnimationFrame(frame);
 }
 
 function plain() { // anything unexpected: back to the page as written
-  root.classList.remove('gl', 'wide', 'home', 'lit'); $('controls').hidden = shelf.hidden = deck.hidden = true;
+  root.classList.remove('gl', 'wide', 'home', 'lit', 'early', 'night'); window.ready?.(); $('controls').hidden = shelf.hidden = deck.hidden = true;
   $('room').after(notes); nowPlaying.hidden = true; $('crate')?.remove(); $('onward')?.remove(); notes.style.cssText = ''; sections.forEach(s => { s.hidden = false; });
 }
 main().catch(err => { console.error(err); plain(); });

@@ -48,7 +48,7 @@ const ART = {
       for (let i = 0; i < 9; i++) { const X = 30 + i * 118 + p.rnd() * 40, y = f(X), d = 60 + p.rnd() * 50; p.shape([[X, y + 6], [X + 10, y + d * 0.55], [X + 40, y + d], [X + 34, y + d * 0.45], [X + 38, f(X + 38) + 8]], dark, { w: 0, marks: 0, shade: 0 }); p.hatch([X + 52, f(X + 52) + 14], [X + 96, f(X + 96) + 16], 24, 4, 1.25, 3.2, dark); }
     });
     for (let row = 0; row < 7; row++) for (let i = -1; i < 9; i++) { const X = i * 132 + (row % 2) * 66, Y = 872 + row * 38; p.shape(p.arc(X, Y, 67), '#25505f', { w: 6, marks: 0, shade: 0 }); p.line(p.arc(X, Y, 48, Math.PI, TAU), 8, '#e6dcbc'); p.line(p.arc(X, Y, 31, Math.PI, TAU), 9, '#5d8f8f'); p.line(p.arc(X, Y, 14, Math.PI, TAU), 7, '#e6dcbc'); }
-    p.word('Worth Building', 512, 172, 150, '#f6e9c9', { weight: 800, gap: -6, max: 932, center: true });
+    p.word('Good Problems', 512, 172, 150, '#f6e9c9', { weight: 800, gap: -6, max: 932, center: true });
   },
   // Many small pieces that happen to join up
   uceem(x) {

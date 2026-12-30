@@ -9,7 +9,7 @@ A desk, a window, and a record collection. Plain HTML, CSS and JavaScript: no fr
 - `site/band.js` composes stand-in music in a worker, for any track without a recording.
 - `site/music/` is where recordings go. Point a track at one with `data-src="music/name.m4a"` on its button. Nothing is fetched until it is played, a side plays through, and a file that will not load falls back to `band.js`.
 
-On a phone the records also sit in a row under the picture (`site/art/thumb-*.webp`, small copies of the sleeves), with the notes for the one you pick below. If you change a cover in `covers.js`, redo its thumbnail.
+On a phone the records also sit in a row under the picture (`site/art/thumb-*.webp`, small copies of the sleeves), with the notes for the one you pick below. If you change a cover in `covers.js`, redo its thumbnail and the two stills, `site/art/still-day.webp` and `still-night.webp`, which a phone shows until the live room is ready.
 
 Light and dark follow the system setting.
 

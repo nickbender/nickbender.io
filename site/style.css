@@ -226,3 +226,14 @@ li:has(.see) p { grid-column: 2 / -1; }
   .brief article img, .brief a[href="./"] { display: none; } .brief article { display: block; margin-bottom: 0.9rem; break-inside: avoid; }
   .brief h1 { font-size: 22pt; } .brief .sum { font-size: 12pt; margin-top: 0.8rem; } .brief h2 { margin: 1.1rem 0 0.4rem; }
 }
+
+/* First sight: hold everything, then show it at once */
+.wait body { opacity: 0; }
+body { transition: opacity 0.35s ease-out; }
+html:not(.gl) #crate { display: none; }
+.early section:not([data-r="home"]) { display: none; }
+@media (max-aspect-ratio: 1/1) {
+  .gl:not(.wide) #room { background: var(--wall) url("art/still-day.webp") right center / cover; }
+  .gl.night:not(.wide) #room { background-image: url("art/still-night.webp"); }
+}
+@media (prefers-reduced-motion: reduce) { body { transition: none; } }
