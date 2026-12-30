@@ -57,8 +57,13 @@ li p { grid-column: 2; margin: 0.15rem 0 0; line-height: 1.42; text-wrap: pretty
 section .reach { margin-top: 2.25rem; }
 footer { padding: 1.5rem max(1.5rem, 50vw - 20rem) 2.5rem; }
 html:not(.gl) footer { display: none; }
-#now { display: flex; align-items: center; gap: 0.6rem; min-height: 42px; padding: 0 1rem; font-weight: 600; }
-#now::before { content: ""; flex: none; width: 0.7em; height: 0.7em; border-radius: 1px; background: #c23c25; }
+#now { display: flex; align-items: center; min-height: 42px; }
+#stop { display: flex; align-items: center; gap: 0.6rem; min-height: 40px; padding: 0 0.9rem; border: 0; background: none; font-weight: 600; white-space: nowrap; }
+#stop::before { content: ""; flex: none; width: 0.7em; height: 0.7em; border-radius: 1px; background: #c23c25; }
+#wave { position: relative; flex: 0 1 11rem; min-width: 5rem; height: 40px; margin: 0 0.9rem 0 -0.1rem; cursor: pointer; touch-action: none; }
+#wave[hidden] { display: none; }
+#wave svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #2b1a14; stroke-width: 2.7; stroke-linecap: round; opacity: 0.27; pointer-events: none; }
+#wave svg + svg { stroke: #c23c25; opacity: 1; clip-path: inset(0 calc(100% - var(--at, 0%)) 0 0); }
 #now[hidden] { display: none; }
 
 /* The room */
@@ -104,12 +109,12 @@ html:not(.gl) footer { display: none; }
 .wide [data-r="wistia"] li p { font-size: 17.5px; margin-top: 0; }
 .wide footer { position: fixed; inset: auto auto 0 0; padding: 0 0 1.1rem 1.4rem; flex-wrap: nowrap; gap: 0.6rem; pointer-events: none; background: none; }
 .wide footer > * { pointer-events: auto; }
-.wide #now, .wide footer .reach { padding: 0 0.9rem; min-height: 40px; display: flex; align-items: center; border-radius: 4px; background: var(--bar); color: var(--ui); }
+.wide footer .reach { padding: 0 0.9rem; min-height: 40px; display: flex; align-items: center; border-radius: 4px; background: var(--bar); color: var(--ui); }
 .wide #now[hidden] { display: none; }
 .wide footer .reach { order: 3; flex-wrap: nowrap; }
 .wide.home footer .reach { display: none; }
 .wide section .reach { margin-top: auto; font-size: 18px; }
-@media (max-width: 1240px) { .wide #now { display: none; } }
+@media (max-width: 1240px) { .wide footer:has(#now:not([hidden])) .reach { display: none; } }
 
 
 /* Off the sleeve, hover is a small rise. On it, the scene lifts the lettering. */
@@ -237,3 +242,4 @@ html:not(.gl) #crate { display: none; }
   .gl.night:not(.wide) #room { background-image: url("art/still-night.webp"); }
 }
 @media (prefers-reduced-motion: reduce) { body { transition: none; } }
+.gl:not(.wide) #now { max-width: calc(100% - 1.8rem); }

@@ -11,11 +11,12 @@
 // same element is laid over the sleeve with a matrix3d.
 
 import drawing from './covers.js';
+import { waves } from './waves.js';
 
 const root = document.documentElement;
 const $ = id => document.getElementById(id);
 const canvas = $('stage'), notes = $('notes'), shelf = $('shelf'), deck = $('deck');
-const turn = $('turn'), away = $('away'), nowPlaying = $('now');
+const turn = $('turn'), away = $('away'), nowPlaying = $('now'), stopper = $('stop'), wave = $('wave');
 const sections = [...notes.querySelectorAll('section')];
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const roomy = matchMedia('(min-width: 1020px) and (min-height: 620px)');
@@ -556,10 +557,30 @@ async function main() {
   }
   const buttons = () => [...sections[cur].querySelectorAll('.play')];
   const nameOf = id => notes.querySelector(`[data-track="${id}"]`).textContent;
+  // The song's own shape, inked in as it plays; press or drag along it to move the needle
+  let inked = null, held = null;
+  const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, length = () => (playing && sound.buffers[playing]?.src && sound.el.duration) || 0;
+  function ink() {
+    wave.hidden = !playing || !waves[playing] || !sound.buffers[playing]?.src; if (wave.hidden) { inked = null; return; }
+    if (inked !== playing) {
+      inked = playing; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
+      const d = [...waves[playing]].map((v, i) => { const x = 3 + i * 5, h = 1.4 + (v / 9) ** 1.7 * 16 + rnd() * 1.2, t = rnd() * 1.3, y = 20 + rnd() * 1.4; return `M${(x - t).toFixed(1)} ${(y - h).toFixed(1)}L${(x + t).toFixed(1)} ${(y + h).toFixed(1)}`; }).join('');
+      wave.innerHTML = `<svg viewBox="0 0 231 40" aria-hidden="true"><path d="${d}"/></svg><svg viewBox="0 0 231 40" aria-hidden="true"><path d="${d}"/></svg>`;
+    }
+    const at = held ?? Math.min(along, 1), s = length(), v = Math.round(at * 100); wave.style.setProperty('--at', `${(at * 100).toFixed(1)}%`);
+    if (wave.ariaValueNow !== `${v}`) { wave.setAttribute('aria-valuenow', v); wave.setAttribute('aria-valuetext', `${clock(at * s)} of ${clock(s)}`); }
+  }
+  function seek(at) { const s = length(); if (!s) return; along = Math.max(0, Math.min(at, 0.995)); sound.el.currentTime = along * s; ink(); wake(1500); }
+  const spotOn = e => { const r = wave.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
+  wave.onpointerdown = e => { wave.setPointerCapture(e.pointerId); held = spotOn(e); ink(); };
+  wave.onpointermove = e => { if (held !== null) { held = spotOn(e); ink(); } };
+  wave.onpointerup = () => { if (held === null) return; const at = held; held = null; seek(at); };
+  wave.onpointercancel = () => { held = null; ink(); };
+  wave.onkeydown = e => { const by = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key]; if (by && length()) { e.preventDefault(); seek(along + by / length()); } };
   function label() {
     const on = wanted ?? playing;
     notes.querySelectorAll('.play').forEach(b => b.setAttribute('aria-pressed', b.dataset.track === on));
-    nowPlaying.textContent = playing ? nameOf(playing) : wanted ? `Loading ${sections[cur].getAttribute('aria-label')}` : ''; nowPlaying.setAttribute('aria-label', `Stop ${nowPlaying.textContent}`); nowPlaying.hidden = !on;
+    stopper.textContent = playing ? nameOf(playing) : wanted ? `Loading ${sections[cur].getAttribute('aria-label')}` : ''; stopper.setAttribute('aria-label', `Stop ${stopper.textContent}`); nowPlaying.hidden = !on; ink();
     deck.textContent = deck.title = on ? 'Stop the record' : 'Play this record';
     turn.textContent = face ? 'See the Cover' : 'See the Tracks'; turn.hidden = aside; away.textContent = aside ? (cur ? `Back to ${sections[cur].getAttribute('aria-label')}` : 'How I Build') : 'Put It Back'; root.classList.toggle('looking', aside);
   }
@@ -749,7 +770,7 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
     const landed = T > lands() + 0.05;
     motor += ((landed && on ? 1 : 0) - motor) * ease(on ? 2.6 : 1.8); if (motor < 0.002) motor = 0;
     spin[0] -= dt * 3.49 * motor; if (from === null || (stowed && home === 0)) spin[1] = spin[0];
-    if (on) { const n = buttons().findIndex(b => b.dataset.track === on), last = Math.max(1, buttons().length - 1), to = lerp(0.565, 0.32, n / Math.max(last, 2)) - Math.min(along, 1) * 0.035; if (armed < 0.1) groove = to; else groove += (to - groove) * ease(2.5); if (playing) { const e = sound.el; along = sound.buffers[playing].src && e.duration ? e.currentTime / e.duration : along + dt / 45; } }
+    if (on) { const n = buttons().findIndex(b => b.dataset.track === on), last = Math.max(1, buttons().length - 1), to = lerp(0.565, 0.32, n / Math.max(last, 2)) - Math.min(along, 1) * 0.035; if (armed < 0.1) groove = to; else groove += (to - groove) * ease(2.5); if (playing) { const e = sound.el; along = sound.buffers[playing].src && e.duration ? e.currentTime / e.duration : along + dt / 45; ink(); } }
     armed = clamp01(armed + dt * (on && landed ? (wide ? 0.85 : 1.5) : stowed ? -4 : -1.7));
     if (wanted && armed === 1 && sound.has(wanted)) { playing = wanted; wanted = null; sound.start(playing); label(); }
   }
@@ -850,7 +871,7 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
   document.addEventListener('visibilitychange', () => { if (!document.hidden && playing) sound.ctx.resume(); wake(); });
   canvas.addEventListener('webglcontextlost', () => { sound.ctx && sound.stop(); plain(); });
   addEventListener('keydown', e => { if (e.key === 'Escape') hush(); });
-  nowPlaying.onclick = hush;
+  stopper.onclick = hush;
   window.room = { select, flip, setAside, lights: setLights, him, step: dt => { advance(dt); }, draw, steady: false, get state() { return { live, T, cur, shown, face, yaw, playing, wanted, armed, quality, aside, down, lit: !!lit, M: !!M, over: over?.textContent }; } };
   if (window.early) select(window.early, false);
   last = performance.now(); requestAnimationFrame(frame);
