@@ -410,10 +410,25 @@ async function main() {
   }
 
   // ---------- The layers ----------
-  const picture = async name => { const i = new Image(); i.src = new URL(`art/${name}.webp`, import.meta.url); await i.decode(); return createImageBitmap(i, { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' }); };
-  const names = ['plate', 'sky', 'mask', 'night', 'body', 'hands', 'head'], bits = Object.fromEntries(await Promise.all(names.map(async n => [n, await picture(n)])));
+  // The cels have soft edges, and browsers do not agree on how a half clear pixel is handed to the graphics card: some darken it
+  // twice, which draws a grey line around every cel. So a small half clear square goes first, and the first way that brings it back right is used.
+  const picture = async src => { const i = new Image(); i.src = src; await i.decode(); return i; };
+  const ways = [
+    i => createImageBitmap(i, { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' }),
+    i => i,
+    i => { const c = Object.assign(document.createElement('canvas'), { width: i.naturalWidth, height: i.naturalHeight }), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0); const d = x.getImageData(0, 0, c.width, c.height), p = d.data; for (let k = 0; k < p.length; k += 4) { const a = p[k + 3] / 255; p[k] *= a; p[k + 1] *= a; p[k + 2] *= a; } return d; },
+  ];
+  const sendUp = img => { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, img instanceof HTMLImageElement); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); };
+  const square = await picture('data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvB8ABEAdQvCKXp4CBiOh/AAA=');
+  let way = ways[2];
+  for (const w of ways) { // sent in as rgb 200 120 60, half clear
+    const t = texture(UNIT.art, gl.TEXTURE_2D, false), got = new Uint8Array(4); try { sendUp(await w(square)); } catch { continue; }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.readPixels(4, 4, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, got); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteTexture(t);
+    if ([100, 60, 30, 128].every((v, k) => Math.abs(v - got[k]) < 9)) { way = w; break; }
+  }
+  const names = ['plate', 'sky', 'mask', 'night', 'body', 'hands', 'head'], bits = Object.fromEntries(await Promise.all(names.map(async n => [n, await way(await picture(new URL(`art/${n}.webp`, import.meta.url)))])));
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-  const hang = (img, unit = UNIT.art, mips = true) => { const t = texture(unit, gl.TEXTURE_2D, mips); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img); if (mips) gl.generateMipmap(gl.TEXTURE_2D); return t; };
+  const hang = (img, unit = UNIT.art, mips = true) => { const t = texture(unit, gl.TEXTURE_2D, mips); sendUp(img); if (mips) gl.generateMipmap(gl.TEXTURE_2D); return t; };
   hang(bits.sky, UNIT.sky, false); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); hang(bits.mask, UNIT.mask, false); hang(bits.night, UNIT.nightMap, false);
   const art = Object.fromEntries(['plate', 'body', 'hands', 'head'].map(n => [n, hang(bits[n])]));
 
@@ -864,7 +879,7 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
     shelf.append(b);
   });
 
-  Object.values(bits).forEach(b => b.close());
+  Object.values(bits).forEach(b => b.close?.());
   { const home = sections[0], card = $('card'); for (const q of ['h1', '.role', '.line', '.reach']) card.append(home.querySelector(q).cloneNode(true)); }
   for (let i = 0; i < COUNT; i++) paint(i);
   gl.activeTexture(gl.TEXTURE0 + UNIT.covers); gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
@@ -875,7 +890,7 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
   canvas.addEventListener('webglcontextlost', () => { sound.ctx && sound.stop(); plain(); });
   addEventListener('keydown', e => { if (e.key === 'Escape') pause(); });
   stopper.onclick = toggle;
-  window.room = { select, flip, setAside, lights: setLights, him, step: dt => { advance(dt); }, draw, steady: false, get state() { return { live, T, cur, shown, face, yaw, playing, wanted, rested, along, motor, armed, quality, aside, down, lit: !!lit, M: !!M, over: over?.textContent }; } };
+  window.room = { way: ways.indexOf(way), select, flip, setAside, lights: setLights, him, step: dt => { advance(dt); }, draw, steady: false, get state() { return { live, T, cur, shown, face, yaw, playing, wanted, rested, along, motor, armed, quality, aside, down, lit: !!lit, M: !!M, over: over?.textContent }; } };
   if (window.early) select(window.early, false);
   last = performance.now(); requestAnimationFrame(frame);
 }
