@@ -275,7 +275,7 @@ void main(){
     for(int i=0;i<3;i++){ float a=(kind==7?-.35:-.95)-float(i)*.42; vec2 dir=vec2(cos(a),sin(a)), q=(h-vec2(.98,-.98))*sz*.5; if(kind==8) q=(at-vec2(2548.,684.)); float g=6., u=dot(q,dir)-10.-g*call.y, v=abs(dot(q,vec2(-dir.y,dir.x))); float len=(i==1?20.:14.)*call.y; float a2=smoothstep(2.6,1.4,v)*step(0.,u)*step(u,len)*step(.05,call.y); o=mix(o,vec4(mix(vec3(.16,.09,.07),vec3(1.,.88,.6),night),1.),a2); }
     return;
   }
-  vec4 t=texture(art,st); if(kind==2&&call.x>0.) t.rgb=blink(t.rgb,st*vec2(290.,411.),call.x)*t.a; if(kind==4){ vec2 w=fwidth(st), e=min(st,1.-st)/w; float a=smoothstep(0.,1.6,min(e.x,e.y)); o=vec4(t.rgb*mix(vec3(.95,.94,.92),vec3(1.),night)*a,a); } else o=vec4(t.rgb*lightAt(at),t.a);
+  vec4 t=texture(art,st); if(kind==2&&call.x>0.) t.rgb=blink(t.rgb/max(t.a,.004),st*vec2(290.,411.),call.x)*t.a; if(kind==4){ vec2 w=fwidth(st), e=min(st,1.-st)/w; float a=smoothstep(0.,1.6,min(e.x,e.y)); o=vec4(t.rgb*mix(vec3(.95,.94,.92),vec3(1.),night)*a,a); } else o=vec4(t.rgb*lightAt(at),t.a);
   if(kind==5){ // steam off the coffee
     vec2 q=st; float f=floor(time*12.)/12.; float a=0.; for(int i=0;i<2;i++){ float k=float(i), x=.42+.2*k+.13*sin(q.y*5.+f*1.1+k*2.)*(1.-q.y)+.05*sin(q.y*11.-f*1.7+k); a+=smoothstep(.055+.05*(1.-q.y),.0,abs(q.x-x))*smoothstep(1.,.80,q.y)*smoothstep(.02,.55,q.y)*(.55+.45*noise(vec2(q.y*4.+f*1.2,k*9.))); } a*=.34; o=vec4(mix(vec3(1.,.97,.92),vec3(.95,.86,.80),night)*a,a); }
   if(kind==6){ // dust in the window light
@@ -414,8 +414,8 @@ async function main() {
   }
 
   // ---------- The layers ----------
-  // Browsers and apps do not agree on how a half clear pixel reaches the graphics card, and a wrong one draws a grey line around every
-  // cel. So nothing here is clear: each cel is a plain picture and its shape a second one in black and white, put together on the card.
+  // Each cel is a plain picture and its shape a second one in black and white, put together on the graphics card, colour already
+  // multiplied by shape. Anything that repaints a cel has to divide that out first, or its soft edges turn into a grey line.
   const picture = async name => { const i = new Image(); i.src = new URL(`art/${name}.webp`, import.meta.url); await i.decode(); return createImageBitmap(i, { colorSpaceConversion: 'none' }); };
   const cels = ['body', 'hands', 'head'], names = ['room', 'sky', 'mask', 'night', ...cels.flatMap(n => [`${n}-colour`, `${n}-shape`])], bits = Object.fromEntries(await Promise.all(names.map(async n => [n, await picture(n)])));
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
