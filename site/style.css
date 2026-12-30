@@ -238,3 +238,13 @@ html:not(.gl) #crate { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { body { transition: none; } }
 .gl:not(.wide) #now { max-width: calc(100% - 1.8rem); }
+
+/* The way back from the work history */
+.brief nav { max-width: 46rem; margin: 0 auto; padding: 1.8rem 1.5rem 0; }
+.brief main { padding: 2rem 1.5rem 0; }
+.brief main + nav { padding: 2.6rem 1.5rem 3.5rem; }
+.back { display: inline-flex; align-items: center; gap: 0.55rem; padding: 0.5rem 0.95rem 0.5rem 0.8rem; font-weight: 600; text-decoration: none; background: #f8ebcb; color: #2b1a14; border: 2.5px solid #2b1a14; border-radius: 14px 5px 12px 6px / 6px 12px 5px 14px; box-shadow: 3px 4px 0 rgb(43 26 20 / 0.55); }
+.back::before { content: ""; width: 0.55rem; height: 0.55rem; border: solid #c23c25; border-width: 0 0 3px 3px; rotate: 45deg; margin-left: 0.2rem; }
+.back:hover { background: #fff6de; }
+.back:active { translate: 2px 2px; box-shadow: 1px 2px 0 rgb(43 26 20 / 0.55); }
+@media print { .brief nav { display: none; } .brief main { padding: 0; } }
