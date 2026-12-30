@@ -15,6 +15,6 @@ To add a track: add an `<li>` with a `data-track` in `index.html` and either a r
 
 Visits are counted by Umami Cloud (the script tag in `index.html`, live domain only), along with which records, tracks and links people choose.
 
-Netlify publishes `site/`. Pushes to `master` deploy; pull requests get a preview. Locally: `python3 -m http.server -d site`.
+GitHub Pages publishes `site/` on every push to `master` (`.github/workflows/pages.yml`). Locally: `python3 -m http.server -d site`.
 
 The text is set in Schibsted Grotesk, and each record has its own title face cut down to the letters it uses. All are self-hosted; the licences are in `site/fonts/LICENSE.txt`.
