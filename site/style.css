@@ -175,7 +175,7 @@ li:has(.see) p { grid-column: 2 / -1; }
 #card .reach { margin: 0; }
 .gl:not(.wide) .see { font-size: 0.875rem; }
 
-/* Who this is and what the records are, in two sentences. The places in it pull out their own record. */
+/* Who this is. The places named pull out their own record. */
 .who { margin: 1.1rem 0 0; font-size: 1.125rem; font-weight: 500; line-height: 1.45; text-wrap: pretty; }
 .who a { font-weight: 700; text-decoration: underline 2px #c23c25; }
 .wide section .who { display: none; }
@@ -204,7 +204,7 @@ li:has(.see) p { grid-column: 2 / -1; }
 @media (hover: hover) { #shelf button:nth-child(n + 3):nth-child(odd):hover::after { translate: 0 0; } }
 .night.wide #now { background: #efdcb4; }
 
-/* The short version: everything on one page, and a clean printout */
+/* Work history: everything on one page, and a clean printout */
 .brief { background: #ece6d8; }
 .brief main { max-width: 46rem; margin: 0 auto; padding: 3rem 1.5rem 4rem; }
 .brief h1 { font-size: 2.6rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; }

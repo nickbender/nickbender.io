@@ -559,7 +559,7 @@ async function main() {
   function label() {
     const on = wanted ?? playing;
     notes.querySelectorAll('.play').forEach(b => b.setAttribute('aria-pressed', b.dataset.track === on));
-    nowPlaying.textContent = playing ? `Playing: ${nameOf(playing)}` : wanted ? `Loading ${sections[cur].getAttribute('aria-label')}` : ''; nowPlaying.title = on ? 'Stop the music' : ''; nowPlaying.hidden = !on;
+    nowPlaying.textContent = playing ? nameOf(playing) : wanted ? `Loading ${sections[cur].getAttribute('aria-label')}` : ''; nowPlaying.setAttribute('aria-label', `Stop ${nowPlaying.textContent}`); nowPlaying.hidden = !on;
     deck.textContent = deck.title = on ? 'Stop the record' : 'Play this record';
     turn.textContent = face ? 'See the Cover' : 'See the Tracks'; turn.hidden = aside; away.textContent = aside ? (cur ? `Back to ${sections[cur].getAttribute('aria-label')}` : 'How I Build') : 'Put It Back'; root.classList.toggle('looking', aside);
   }
@@ -824,7 +824,7 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
   function mark(i) {
     [...shelf.children, ...crate.children].forEach((b, k) => b.setAttribute('aria-current', k % COUNT === i));
     const b = crate.children[i], n = (i + 1) % COUNT, words = document.createElement('span'), t = document.createElement('b'); crate.scrollTo({ left: b.offsetLeft - (crate.clientWidth - b.offsetWidth) / 2, behavior: calm ? 'auto' : 'smooth' });
-    t.textContent = sections[n].getAttribute('aria-label'); words.append(n ? 'Next Record' : 'Back to the Start', t, n ? sections[n].querySelector('.where').textContent : spot(0)); onward.replaceChildren(thumb(n), words);
+    t.textContent = sections[n].getAttribute('aria-label'); words.append(t, n ? sections[n].querySelector('.where').textContent : spot(0)); onward.replaceChildren(thumb(n), words);
   }
   // The places named in the introduction pull out their own record
   const named = e => ids.indexOf(e.target.closest?.('a[href^="#"]')?.hash.slice(1));
