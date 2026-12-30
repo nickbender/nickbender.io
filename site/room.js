@@ -330,6 +330,7 @@ const sound = {
       this.pair = [0, 1].map(() => {
         const el = new Audio(); el.crossOrigin = 'anonymous'; el.preload = 'auto'; el.tap = this.ctx.createMediaElementSource(el); el.play().catch(() => {});
         el.onended = () => { if (el === this.el) this.ended?.(el.on); };
+        el.onpause = el.onplay = () => { if (el === this.el && !el.ended) this.elsewhere?.(el.on, el.paused); }; // from a lock screen, headphones or a phone call
         el.onerror = () => { const was = el.on; if (!was || this.lost[was]) return; this.lost[was] = true; delete this.buffers[was]; this.load(was); };
         return el;
       });
@@ -346,12 +347,12 @@ const sound = {
     if (!this.thump) { this.thump = c.createBuffer(1, sr * 0.3, sr); const t = this.thump.getChannelData(0); for (let i = 0; i < t.length; i++) t[i] = Math.sin(i / sr * 6.283 * 62) * Math.exp(-i / 2200) * 0.12; }
     const t = c.createBufferSource(); t.buffer = this.thump; t.connect(this.out); t.start();
   },
-  start(id) {
-    this.stop(0.05); this.needle();
-    const g = this.ctx.createGain(), rec = this.buffers[id]; g.gain.value = 1; g.connect(this.out);
+  start(id, again) { // again: the needle never left the record
+    this.stop(0.05); if (!again) this.needle();
+    const g = this.ctx.createGain(), rec = this.buffers[id], now = this.ctx.currentTime; g.gain.setValueAtTime(again ? 0 : 1, now); if (again) g.gain.linearRampToValueAtTime(1, now + 0.25); g.connect(this.out);
     if (rec.src) {
-      const { el } = this; el.tap.disconnect(); el.tap.connect(g); el.play().catch(() => {});
-      this.node = { g, n: { stop: at => setTimeout(() => { if (el.on === id) el.pause(); }, Math.max(0, at - this.ctx.currentTime) * 1000) } }; return;
+      const { el } = this, turn = el.turn = (el.turn ?? 0) + 1; el.tap.disconnect(); el.tap.connect(g); el.play().catch(() => {});
+      this.node = { g, n: { stop: at => setTimeout(() => { if (el.on === id && el.turn === turn) el.pause(); }, Math.max(0, at - this.ctx.currentTime) * 1000) } }; return;
     }
     const [l, r] = rec, b = this.ctx.createBuffer(2, l.length, 44100);
     b.copyToChannel(l, 0); b.copyToChannel(r, 1);
@@ -536,7 +537,7 @@ async function main() {
 
   // ---------- What is where ----------
   let cur = 0, from = null, next = null, face = 1, yaw = Math.PI, vel = 0; // face: 0 cover, 1 notes
-  let wanted = null, playing = null, armed = 0, motor = 0, spin = [0, 0], hover = -1, over = null, liftK = 0, lift = [0, 0, 0, 0], groove = 0.56, along = 0;
+  let wanted = null, playing = null, rested = null, armed = 0, motor = 0, spin = [0, 0], hover = -1, over = null, liftK = 0, lift = [0, 0, 0, 0], groove = 0.56, along = 0;
   let px = 0, py = 0, tx = 0, ty = 0, last = 0, T = 9, awake = 0, lit = 0, clockT = 0, aside = true, down = 1, pan = 1, stowed = true, linger = 0;
   const pull = new Float32Array(COUNT), here = new Float32Array(COUNT).fill(1), DONE = 3.7;
   // Changing a record. T runs the new one: sleeve off the shelf from 1.3, disc out, disc down.
@@ -559,12 +560,12 @@ async function main() {
   const nameOf = id => notes.querySelector(`[data-track="${id}"]`).textContent;
   // The song's own shape, inked in as it plays; press or drag along it to move the needle
   let inked = null, held = null;
-  const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, length = () => (playing && sound.buffers[playing]?.src && sound.el.duration) || 0;
+  const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, length = () => { const id = playing ?? rested; return (id && sound.buffers[id]?.src && sound.el.duration) || 0; };
   function ink() {
-    wave.hidden = !playing || !waves[playing] || !sound.buffers[playing]?.src; if (wave.hidden) { inked = null; return; }
-    if (inked !== playing) {
-      inked = playing; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
-      const d = [...waves[playing]].map((v, i) => { const x = 3 + i * 5, h = 1.4 + (v / 9) ** 1.7 * 16 + rnd() * 1.2, t = rnd() * 1.3, y = 20 + rnd() * 1.4; return `M${(x - t).toFixed(1)} ${(y - h).toFixed(1)}L${(x + t).toFixed(1)} ${(y + h).toFixed(1)}`; }).join('');
+    const id = playing ?? rested; wave.hidden = !id || !waves[id] || !sound.buffers[id]?.src; if (wave.hidden) { inked = null; return; }
+    if (inked !== id) {
+      inked = id; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
+      const d = [...waves[id]].map((v, i) => { const x = 3 + i * 5, h = 1.4 + (v / 9) ** 1.7 * 16 + rnd() * 1.2, t = rnd() * 1.3, y = 20 + rnd() * 1.4; return `M${(x - t).toFixed(1)} ${(y - h).toFixed(1)}L${(x + t).toFixed(1)} ${(y + h).toFixed(1)}`; }).join('');
       wave.innerHTML = `<svg viewBox="0 0 231 40" aria-hidden="true"><path d="${d}"/></svg><svg viewBox="0 0 231 40" aria-hidden="true"><path d="${d}"/></svg>`;
     }
     const at = held ?? Math.min(along, 1), s = length(), v = Math.round(at * 100); wave.style.setProperty('--at', `${(at * 100).toFixed(1)}%`);
@@ -580,16 +581,18 @@ async function main() {
   function label() {
     const on = wanted ?? playing;
     notes.querySelectorAll('.play').forEach(b => b.setAttribute('aria-pressed', b.dataset.track === on));
-    stopper.textContent = playing ? nameOf(playing) : wanted ? `Loading ${sections[cur].getAttribute('aria-label')}` : ''; stopper.setAttribute('aria-label', `Stop ${stopper.textContent}`); nowPlaying.hidden = !on; ink();
-    deck.textContent = deck.title = on ? 'Stop the record' : 'Play this record';
+    const held = playing ?? rested; stopper.textContent = held ? nameOf(held) : wanted ? `Loading ${sections[cur].getAttribute('aria-label')}` : ''; stopper.setAttribute('aria-label', `${on ? 'Pause' : 'Resume'} ${stopper.textContent}`); stopper.classList.toggle('on', !!on); nowPlaying.hidden = !on && !rested; ink();
+    deck.textContent = deck.title = on ? 'Pause' : rested ? 'Resume' : 'Play';
     turn.textContent = face ? 'See the Cover' : 'See the Tracks'; turn.hidden = aside; away.textContent = aside ? (cur ? `Back to ${sections[cur].getAttribute('aria-label')}` : 'How I Build') : 'Put It Back'; root.classList.toggle('looking', aside);
   }
-  let quiet = false; // stop the music and it stays off as you look through the records, until you press play
-  const hush = () => { quiet = true; halt(); };
-  function cue(id) { quiet = false; sound.unlock(); sound.stop(); playing = null; wanted = id; along = 0; sound.load(id); sound.ready(id); label(); wake(); }
+  let quiet = false; // pause the music and it stays off as you look through the records, until you press play
+  function pause() { const id = playing ?? wanted; if (!id) return; quiet = true; rested = id; sound.stop(); playing = wanted = null; label(); wake(1500); }
+  function resume() { if (!rested) return; quiet = false; sound.unlock(); if (along > 0) { playing = rested; sound.start(playing, true); } else wanted = rested; rested = null; label(); wake(); }
+  sound.elsewhere = (id, off) => { if (off && playing === id) pause(); else if (!off && rested === id) resume(); };
+  function cue(id) { quiet = false; sound.unlock(); sound.stop(); playing = rested = null; wanted = id; along = 0; sound.load(id); sound.ready(id); label(); wake(); }
   sound.ended = id => { if (playing !== id) return; const all = buttons(), n = all.findIndex(b => b.dataset.track === id), to = all[(n + 1) % all.length].dataset.track; cue(to); if (document.hidden && sound.buffers[to]?.src) { playing = to; wanted = null; sound.start(to); label(); } }; // a side plays through, and carries on in a pocket
-  function halt() { sound.stop(); playing = wanted = null; label(); wake(); }
-  function toggle() { if (playing || wanted) hush(); else cue(buttons()[0].dataset.track); }
+  function halt() { sound.stop(); playing = wanted = rested = null; label(); wake(); }
+  function toggle() { if (playing || wanted) pause(); else if (rested) resume(); else cue(buttons()[0].dataset.track); }
   function flip(to = 1 - face) { if (to !== face) vel += to ? -2.4 : 2.4; face = to; unlift(); label(); if (calm) yaw = Math.PI * face; wake(1500); }
   function setAside(to = !aside) { aside = to; if (!to) face = 1; unlift(); label(); if (calm) down = pan = aside ? 1 : 0; wake(1500); }
   const unlift = () => { over?.classList.remove('on'); over = null; };
@@ -749,7 +752,7 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
 
   // ---------- Time ----------
   function advance(dt) {
-    const ease = k => 1 - Math.exp(-dt * k), on = wanted ?? playing;
+    const ease = k => 1 - Math.exp(-dt * k), on = wanted ?? playing, seat = on ?? rested; // seat: whose groove the needle is over, turning or not
     const hold = !stowed && from !== null && T >= 0.27 && T < 0.3 && armed > 0.02; // nobody lifts a record from under the needle
     if (T < DONE + 1 && !hold) T += dt * (next ? 3.2 : 1.12);
     if (home < 1 && armed < 0.25) home = Math.min(1, home + dt * 1.75); // the needle is up, so the old disc can go
@@ -770,8 +773,8 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
     const landed = T > lands() + 0.05;
     motor += ((landed && on ? 1 : 0) - motor) * ease(on ? 2.6 : 1.8); if (motor < 0.002) motor = 0;
     spin[0] -= dt * 3.49 * motor; if (from === null || (stowed && home === 0)) spin[1] = spin[0];
-    if (on) { const n = buttons().findIndex(b => b.dataset.track === on), last = Math.max(1, buttons().length - 1), to = lerp(0.565, 0.32, n / Math.max(last, 2)) - Math.min(along, 1) * 0.035; if (armed < 0.1) groove = to; else groove += (to - groove) * ease(2.5); if (playing) { const e = sound.el; along = sound.buffers[playing].src && e.duration ? e.currentTime / e.duration : along + dt / 45; ink(); } }
-    armed = clamp01(armed + dt * (on && landed ? (wide ? 0.85 : 1.5) : stowed ? -4 : -1.7));
+    if (seat) { const n = buttons().findIndex(b => b.dataset.track === seat), last = Math.max(1, buttons().length - 1), to = lerp(0.565, 0.32, n / Math.max(last, 2)) - Math.min(along, 1) * 0.035; if (armed < 0.1) groove = to; else groove += (to - groove) * ease(2.5); if (playing) { const e = sound.el; along = sound.buffers[playing].src && e.duration ? e.currentTime / e.duration : along + dt / 45; ink(); } }
+    armed = clamp01(armed + dt * (seat && landed ? (wide ? 0.85 : 1.5) : stowed ? -4 : -1.7));
     if (wanted && armed === 1 && sound.has(wanted)) { playing = wanted; wanted = null; sound.start(playing); label(); }
   }
   const busy = () => T < DONE + 1 || home < 1 || low % 1 > 0 || down % 1 > 0 || Math.abs(pan - (aside ? 1 : 0)) > 0.002 || armed % 1 > 0 || liftK % 1 > 0.004 || pull.some(v => v > 0 && v < 0.997) || Math.abs(vel) > 1e-3 || moving() || Math.abs(px - tx) + Math.abs(py - ty) > 2e-3;
@@ -827,7 +830,7 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
     else if (!hit && onSleeve(e)) flip();
   }, true);
   function act(el) {
-    if (el.dataset.track) { const id = el.dataset.track; if (playing === id || wanted === id) hush(); else { cue(id); count('Track', nameOf(id)); } }
+    if (el.dataset.track) { const id = el.dataset.track; if (playing === id || wanted === id) pause(); else if (rested === id) resume(); else { cue(id); count('Track', nameOf(id)); } }
     else el.click(); // a real link click, so new tabs and mail behave as usual
   }
   notes.addEventListener('click', e => { const b = e.target.closest?.('.play'); if (b && !(live && e.isTrusted && e.detail)) { const s = ids.indexOf(b.closest('section').dataset.r); if (s === cur) act(b); } });
@@ -870,9 +873,9 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
   dusk.addEventListener('change', e => setLights(e.matches));
   document.addEventListener('visibilitychange', () => { if (!document.hidden && playing) sound.ctx.resume(); wake(); });
   canvas.addEventListener('webglcontextlost', () => { sound.ctx && sound.stop(); plain(); });
-  addEventListener('keydown', e => { if (e.key === 'Escape') hush(); });
-  stopper.onclick = hush;
-  window.room = { select, flip, setAside, lights: setLights, him, step: dt => { advance(dt); }, draw, steady: false, get state() { return { live, T, cur, shown, face, yaw, playing, wanted, armed, quality, aside, down, lit: !!lit, M: !!M, over: over?.textContent }; } };
+  addEventListener('keydown', e => { if (e.key === 'Escape') pause(); });
+  stopper.onclick = toggle;
+  window.room = { select, flip, setAside, lights: setLights, him, step: dt => { advance(dt); }, draw, steady: false, get state() { return { live, T, cur, shown, face, yaw, playing, wanted, rested, along, motor, armed, quality, aside, down, lit: !!lit, M: !!M, over: over?.textContent }; } };
   if (window.early) select(window.early, false);
   last = performance.now(); requestAnimationFrame(frame);
 }
