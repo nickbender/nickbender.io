@@ -850,10 +850,6 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
     const b = crate.children[i], n = (i + 1) % COUNT, words = document.createElement('span'), t = document.createElement('b'); crate.scrollTo({ left: b.offsetLeft - (crate.clientWidth - b.offsetWidth) / 2, behavior: calm ? 'auto' : 'smooth' });
     t.textContent = sections[n].getAttribute('aria-label'); words.append(t, n ? sections[n].querySelector('.where').textContent : spot(0)); onward.replaceChildren(thumb(n), words);
   }
-  // The places named in the introduction pull out their own record
-  const named = e => ids.indexOf(e.target.closest?.('a[href^="#"]')?.hash.slice(1));
-  document.addEventListener('click', e => { const i = named(e); if (i < 0) return; e.preventDefault(); hover = -1; select(i); if (!wide) top(); });
-  for (const [n, on] of [['pointerover', 1], ['pointerout', 0], ['focusin', 1], ['focusout', 0]]) document.addEventListener(n, e => { const i = named(e); if (i >= 0) { hover = on ? i : -1; wake(1500); } });
 
   ids.forEach((id, i) => {
     const b = document.createElement('button'); b.type = 'button';
@@ -865,7 +861,7 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
   });
 
   Object.values(bits).forEach(b => b.close());
-  { const home = sections[0], card = $('card'); for (const q of ['h1', '.role', '.line', '.who', '.reach']) card.append(home.querySelector(q).cloneNode(true)); }
+  { const home = sections[0], card = $('card'); for (const q of ['h1', '.role', '.line', '.reach']) card.append(home.querySelector(q).cloneNode(true)); }
   for (let i = 0; i < COUNT; i++) paint(i);
   gl.activeTexture(gl.TEXTURE0 + UNIT.covers); gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
   layout(); show(0); mark(0); setLights(night); label();

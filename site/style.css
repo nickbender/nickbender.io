@@ -181,13 +181,7 @@ li:has(.see) p { grid-column: 2 / -1; }
 #card .reach { margin: 0; }
 .gl:not(.wide) .see { font-size: 0.875rem; }
 
-/* Who this is. The places named pull out their own record. */
-.who { margin: 1.1rem 0 0; font-size: 1.125rem; font-weight: 500; line-height: 1.45; text-wrap: pretty; }
-.who a { font-weight: 700; text-decoration: underline 2px #c23c25; }
-.wide section .who { display: none; }
-.wide #card .who { margin: 0 0 0.9rem; font-size: 1rem; line-height: 1.4; }
 .wide.looking #card { width: min(21.5rem, 27vw); }
-#card .line { margin-bottom: 0.8rem; }
 
 /* On a phone: the records in a row under the picture, and the next one at the end of the notes */
 .wide :is(#crate, #onward) { display: none; }
