@@ -2,6 +2,9 @@
   publish = "site"
   # Overrides the old "gatsby build" command saved in the Netlify UI.
   command = "# no build step"
+  # GitHub Pages hosts the site now. This skips every Netlify build; the last
+  # deploy stays up as a fallback. Remove the line to deploy here again.
+  ignore = "exit 0"
 
 [[headers]]
   for = "/fonts/*"
