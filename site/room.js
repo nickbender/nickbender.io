@@ -541,9 +541,10 @@ async function main() {
   };
 
   // ---------- Layout ----------
-  let rows = null, low = 0, W, H, S, X0, Y0, wide, dpr = 1, quality = 1, big, ledge, view = [1, 0, 0], open, full;
+  let rows = null, low = 0, W, H, S, X0, Y0, wide, dpr = 1, quality = 1, atRest = false, since = 0, big, ledge, view = [1, 0, 0], open, full;
   const project = (w, out = {}) => { out.x = X0 - S * w[0] / w[2]; out.y = Y0 + S * w[1] / w[2]; out.d = -w[2]; return out; };
   const unproject = (x, y, d) => [(x - X0) / S * d, (Y0 - y) / S * d, -d];
+  const size = () => { dpr = Math.min(devicePixelRatio || 1, 2) * (atRest ? Math.min(1, quality * 2.2) : quality); canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); };
   function layout() {
     wide = roomy.matches; rows = null;
     root.classList.add('gl'); root.classList.toggle('wide', wide);
@@ -552,8 +553,7 @@ async function main() {
     if (!wide) { if (notes.previousElementSibling !== $('crate')) { $('crate').after(notes); live = false; tw = 0; } notes.classList.remove('over'); notes.style.cssText = ''; }
     else if (notes.parentNode !== canvas) notes.classList.add('over');
     W = canvas.clientWidth; H = canvas.clientHeight;
-    dpr = Math.min(devicePixelRatio || 1, 2) * quality;
-    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    size();
     if (wide) { // the whole room to look at; with a sleeve in hand, him and the shelves stay in view beside it
       const side = Math.min(H * 0.80, W * 0.405), edge = Math.max(24, W * 0.022), s = Math.max(H / PIC[1], W / 2860), y = Math.min(0, (H - PIC[1] * s) * 0.75), left = v => Math.min(0, Math.max(W - WIDE * s, v));
       full = [s, left(W - 2790 * s), y]; open = [s, left(edge + side + 8 - 1440 * s), y]; big = { x: edge + side / 2, y: Math.max(18 + side / 2, (H - 62) / 2), side };
@@ -832,15 +832,23 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
   const busy = () => T < DONE + 1 || home < 1 || low % 1 > 0 || down % 1 > 0 || Math.abs(pan - (aside ? 1 : 0)) > 0.002 || armed % 1 > 0 || liftK % 1 > 0.004 || pull.some(v => v > 0 && v < 0.997) || Math.abs(vel) > 1e-3 || moving() || Math.abs(px - tx) + Math.abs(py - ty) > 2e-3;
 
   const chip = (x => gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER))(gl.getExtension('WEBGL_debug_renderer_info'));
-  let slow = 0, drawn = 0, deckHot = false, light = /swiftshader|basic render|llvmpipe|software/i.test(chip); // no graphics card behind it: start light
+  const late = []; let drawn = 0, deckHot = false, light = /swiftshader|basic render|llvmpipe|software/i.test(chip); // no graphics card behind it: start light
   const meter = new URLSearchParams(location.search).has('fps') && Object.assign(document.createElement('pre'), { id: 'meter' }), gaps = []; if (meter) document.body.append(meter); // nickbender.io/?fps
   function frame(now) {
     requestAnimationFrame(frame);
     const gap = now - last; last = now; if (gap > 1000) return;
     if (!lit) { lit = now; root.classList.add('lit'); window.ready?.(); }
     // drop resolution rather than stutter; the text stays sharp as an overlay
-    if (now - lit > 3000 && !window.room.steady && gap > 24 && busy()) { if (++slow > 20) { slow = 0; if (!light) light = true; else if (quality > 0.6) { quality *= 0.82; if (live && quality < 0.6) giveUp(); layout(); } } } else slow = Math.max(0, slow - 0.5);
+    // How far to drop is worked out from how long the last few frames took, so a machine with no graphics card behind it gets there in a second.
+    if (window.room.steady || now - lit < 400 || !busy()) late.length = 0;
+    else if (gap <= 24) late.splice(0, 2);
+    else if (late.push(gap) >= 4) {
+      const took = late.reduce((a, b) => a + b) / late.length, want = Math.max(0.35, quality * Math.sqrt((light ? 26 : 40) / took));
+      if (took > 60 || late.length > 20) { late.length = 0; light = true; if (want < quality * 0.95) { quality = want; if (live && quality < 0.6) giveUp(); layout(); } }
+    }
     if (!window.room.steady) advance(Math.max(0, Math.min(0.04, gap / 1000)));
+    // Where the detail had to drop, it comes back whenever nothing is moving
+    if (quality < 1) { const go = busy(); if (go) since = now; if (atRest === go && (go || now - since > 350)) { atRest = !go; size(); } }
     // Drawn on twos when only the breeze and the record are moving; at full rate for anything you touched
     if (now > awake && !busy()) { if (calm && !playing) return; if (now - drawn < 40) return; }
     drawn = now; const from = performance.now(); draw();
