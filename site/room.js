@@ -710,7 +710,7 @@ async function main() {
     const glassy = (q, a, b) => u => { gl.uniform2fv(u.quad, q.flat()); gl.uniform4f(u.pose, a, b, 0, 0); }; sprite(glassTex, 4, [0, 0, 1, 1], glassy(SCREEN, 7, -5)); sprite(page, 4, [0, 0, 1, 1], glassy(LAPTOP, 0, 0));
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     // the records, and what they do to be noticed
-    QUADS.forEach((q, i) => { if (!here[i]) return; const k = pull[i]; sprite(art.hands, 7, [0, 0, 1, 1], u => { gl.uniform2fv(u.quad, q.flat()); gl.uniform1i(u.layer, i); gl.uniform4f(u.pose, k, 0, 0, 0); gl.uniform4f(u.call, Math.max(k, 0.2), k, 0, 0); }); });
+    QUADS.map((q, i) => [q, i]).sort((a, b) => pull[a[1]] - pull[b[1]]).forEach(([q, i]) => { if (!here[i]) return; const k = pull[i]; /* the one you lift goes over its neighbours */ sprite(art.hands, 7, [0, 0, 1, 1], u => { gl.uniform2fv(u.quad, q.flat()); gl.uniform1i(u.layer, i); gl.uniform4f(u.pose, k, 0, 0, 0); gl.uniform4f(u.call, Math.max(k, 0.2), k, 0, 0); }); });
     const np = deckOver; if (np > 0.02) sprite(art.hands, 8, [2560, 600, 2760, 760], u => gl.uniform4f(u.call, 0, np, 0, 0));
     sprite(mo[MO_TURN.findLast(([t]) => him.mo >= t)?.[1] ?? 'rest'], 4, [0, 0, 1, 1], glassy(MO, 0, 0));
 const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], k = n[0] === 'R' ? 0 : 1, wrist = HANDS[n[0] + '0'], turn = n[1] === 'C' ? 0 : him.wrist[k];
