@@ -386,11 +386,20 @@ const sound = {
   level() { if (!this.node) return 0; this.ear.getByteFrequencyData(this.bins); return (this.bins[0] + this.bins[1] + this.bins[2]) / 765; },
 };
 
+// Asked for before anything else, so the pictures come down while the shaders compile. Unpacked off the main thread where that is allowed.
+const picture = async name => {
+  const url = new URL(`art/${name}.webp`, import.meta.url), how = { colorSpaceConversion: 'none' };
+  try { const a = await fetch(url); if (!a.ok) throw 0; return await createImageBitmap(await a.blob(), how); } catch { const i = new Image(); i.src = url; await i.decode(); return createImageBitmap(i, how); }
+};
+const season = window.season ?? 'winter', cels = ['body', 'hands', 'head'];
+
 async function main() {
   if (!gl || !window.OffscreenCanvas) return plain(); // the page as written is already complete
+  const pictures = Promise.all(['room', 'mask', 'dusk', `window-${season}`, `glass-${season}`, ...cels.flatMap(n => [`${n}-colour`, `${n}-shape`])].map(async n => [n, await picture(n)])), shaders = Promise.all([program(COVER), program(SCENE), program(PAINT_F, PAINT_V), program(CUT)]);
+  pictures.catch(() => {}); shaders.catch(() => {}); // both are waited for below
   await Promise.all([`700 40px ${FONT}`, ...ids.slice(1).map(id => `400 40px "t-${id}"`)].map(f => document.fonts.load(f, 'a').catch(() => {})));
 
-  const [cover, scene, cel, cut] = await Promise.all([program(COVER), program(SCENE), program(PAINT_F, PAINT_V), program(CUT)]);
+  const [cover, scene, cel, cut] = await shaders;
   for (const pr of [cover, scene, cel]) { gl.useProgram(pr.p); for (const [n, u] of Object.entries(UNIT)) if (pr.u[n]) gl.uniform1i(pr.u[n], u); }
   const blank = gl.createVertexArray(); gl.bindVertexArray(blank);
   const fb = gl.createFramebuffer(), ART = 1024, LAB = 512;
@@ -429,11 +438,9 @@ async function main() {
   // ---------- The layers ----------
   // Each cel is a plain picture and its shape a second one in black and white, put together on the graphics card, colour already
   // multiplied by shape. Anything that repaints a cel has to divide that out first, or its soft edges turn into a grey line.
-  const picture = async name => { const i = new Image(); i.src = new URL(`art/${name}.webp`, import.meta.url); await i.decode(); return createImageBitmap(i, { colorSpaceConversion: 'none' }); };
   // What is outside the window is painted four times, and the calendar picks. window-* covers that part of the room; glass-* says
   // where there is open sky (red), glass (green) and something that sways (blue).
-  const season = window.season ?? 'winter', PANE = [232, 0];
-  const cels = ['body', 'hands', 'head'], names = ['room', 'mask', 'dusk', `window-${season}`, `glass-${season}`, ...cels.flatMap(n => [`${n}-colour`, `${n}-shape`])], bits = Object.fromEntries(await Promise.all(names.map(async n => [n, await picture(n)])));
+  const PANE = [232, 0], bits = Object.fromEntries(await pictures);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   const hang = (img, unit = UNIT.art, mips = true) => { const t = texture(unit, gl.TEXTURE_2D, mips); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img); if (mips) gl.generateMipmap(gl.TEXTURE_2D); return t; };
   const cutOut = name => { // the picture, inside its shape
@@ -455,7 +462,8 @@ async function main() {
 
   // ---------- What is on his screens ----------
   // An orchestrator and the agents it hands work to, going round forever
-  const [glass, g] = (() => { const c = new OffscreenCanvas(1100, 700); return [c, c.getContext('2d')]; })();
+  const GLASS = 0.6; // drawn no bigger than it is ever seen, and in plain memory: reading it back off the graphics card eight times a second is what stutters
+  const [glass, g] = (() => { const c = new OffscreenCanvas(1100 * GLASS, 700 * GLASS), x = c.getContext('2d', { willReadFrequently: true }); x.scale(GLASS, GLASS); return [c, x]; })();
   const AGENTS = ['research', 'interface', 'backend', 'tests', 'review', 'docs'], STATE = { wait: '#5b6478', run: '#f2b45c', done: '#7fca8f', ask: '#c79bf0' };
   const PLAN = [ // agent, starts, takes, waits for
     [0, 1, 11], [1, 9, 20], [2, 11, 22], [3, 26, 15], [5, 30, 12], [4, 42, 9]], LOOP = 58;
@@ -762,11 +770,22 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
     gl.uniform4fv(u.lift, lift); gl.uniform1f(u.liftK, liftK);
     const f = (x0, y0, x1, y1) => [x0 * K, canvas.height - y1 * K, x1 * K, canvas.height - y0 * K]; gl.uniform1f(u.night, +night);
     const seen = wide && h > 0.6 ? mine : null, c = seen && project(seen.pos), r = seen && HALF * S / c.d; gl.uniform4fv(u.card, seen ? f(c.x - r * Math.max(0.05, Math.abs(seen.R[0][0])), c.y - r, c.x + r * Math.max(0.05, Math.abs(seen.R[0][0])), c.y + r) : [0, 0, 0, 0]); gl.uniform1f(u.cardK, ramp(0.6, 1, seen ? h : 0));
-    gl.uniform1i(u.aa, K >= 1.5 ? 2 : 4);
-    // only redraw where something in 3D can be
-    const area = (x0, y0, x1, y1) => { gl.scissor(Math.floor(x0 * K), Math.floor(canvas.height - y1 * K), Math.ceil((x1 - x0) * K), Math.ceil((y1 - y0) * K)); gl.drawArrays(gl.TRIANGLES, 0, 3); };
-    if (T < DONE || home < 1 || down % 1 > 0) gl.drawArrays(gl.TRIANGLES, 0, 3);
-    else { const at = (x, y) => [x * view[0] + view[1], y * view[0] + view[2]]; gl.enable(gl.SCISSOR_TEST); area(...at(2380, 640), ...at(2650, 750)); if (h > 0) { const m = big.side * 0.62; area(big.x - m, big.y - m, big.x + m, big.y + m); } gl.disable(gl.SCISSOR_TEST); }
+    gl.uniform1i(u.aa, K >= 1.5 || light ? 2 : 4);
+    // only drawn where something in 3D can be: the player, and a box round each sleeve and record in the air
+    const boxes = [], at = (x, y) => [x * view[0] + view[1], y * view[0] + view[2]], m = 24 * H / 900, add4 = b => { // boxes that touch become one, so no edge is laid down twice
+      for (let i = 0; i < boxes.length; i++) { const o = boxes[i]; if (b[0] <= o[2] + 2 && b[2] >= o[0] - 2 && b[1] <= o[3] + 2 && b[3] >= o[1] - 2) { boxes.splice(i, 1); return add4([Math.min(b[0], o[0]), Math.min(b[1], o[1]), Math.max(b[2], o[2]), Math.max(b[3], o[3])]); } }
+      boxes.push(b);
+    }, onto = w => { const d = -w[1] * sp - w[2] * cp; return [X0 + S * w[0] / d, Y0 - S * (w[1] * cp - w[2] * sp) / d, d]; };
+    add4([...at(2380, 640), ...at(2650, 750)]);
+    sleeves.forEach(([q], i) => {
+      const b = [1e9, 1e9, -1e9, -1e9], [vx, vy] = [Math.abs(smear[i * 2]) * 1.1 / K, Math.abs(smear[i * 2 + 1]) * 1.1 / K], deep = bent[i * 4 + 3], sag = 0.04 + Math.abs(bent[i * 4]) + Math.abs(bent[i * 4 + 1]) + Math.abs(bent[i * 4 + 2]);
+      for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-sag, sag]) { const v = mul(q.R, [x, y, z]), [px, py] = onto([0, 1, 2].map(j => q.pos[j] - EYE[j] + v[j] * q.half * (j === 2 ? deep : 1))); b[0] = Math.min(b[0], px); b[1] = Math.min(b[1], py); b[2] = Math.max(b[2], px); b[3] = Math.max(b[3], py); }
+      add4([b[0] - vx - m, b[1] - vy - m, b[2] + vx + m, b[3] + vy + m]);
+    });
+    discs.forEach(([q]) => { const [x, y, d] = onto(q.pos.map((v, j) => v - EYE[j])), r1 = q.r * S / Math.max(0.05, d - q.r) + m; add4([x - r1, y - r1, x + r1, y + r1]); });
+    gl.enable(gl.SCISSOR_TEST);
+    for (const [x0, y0, x1, y1] of boxes) { const l = Math.max(0, Math.floor(x0 * K)), t = Math.max(0, Math.floor(y0 * K)), w = Math.min(canvas.width, Math.ceil(x1 * K)) - l, v = Math.min(canvas.height, Math.ceil(y1 * K)) - t; if (w > 0 && v > 0) { gl.scissor(l, canvas.height - t - v, w, v); gl.drawArrays(gl.TRIANGLES, 0, 3); } }
+    gl.disable(gl.SCISSOR_TEST);
     if (wide) place(mine, h);
   }
 
@@ -812,17 +831,20 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
   }
   const busy = () => T < DONE + 1 || home < 1 || low % 1 > 0 || down % 1 > 0 || Math.abs(pan - (aside ? 1 : 0)) > 0.002 || armed % 1 > 0 || liftK % 1 > 0.004 || pull.some(v => v > 0 && v < 0.997) || Math.abs(vel) > 1e-3 || moving() || Math.abs(px - tx) + Math.abs(py - ty) > 2e-3;
 
-  let slow = 0, drawn = 0, deckHot = false;
+  const chip = (x => gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER))(gl.getExtension('WEBGL_debug_renderer_info'));
+  let slow = 0, drawn = 0, deckHot = false, light = /swiftshader|basic render|llvmpipe|software/i.test(chip); // no graphics card behind it: start light
+  const meter = new URLSearchParams(location.search).has('fps') && Object.assign(document.createElement('pre'), { id: 'meter' }), gaps = []; if (meter) document.body.append(meter); // nickbender.io/?fps
   function frame(now) {
     requestAnimationFrame(frame);
     const gap = now - last; last = now; if (gap > 1000) return;
     if (!lit) { lit = now; root.classList.add('lit'); window.ready?.(); }
     // drop resolution rather than stutter; the text stays sharp as an overlay
-    if (now - lit > 3000 && !window.room.steady && gap > 30 && busy()) { if (++slow > 45 && quality > 0.7) { quality *= 0.82; slow = 0; if (live && quality < 0.6) giveUp(); layout(); } } else slow = Math.max(0, slow - 0.5);
+    if (now - lit > 3000 && !window.room.steady && gap > 24 && busy()) { if (++slow > 20) { slow = 0; if (!light) light = true; else if (quality > 0.6) { quality *= 0.82; if (live && quality < 0.6) giveUp(); layout(); } } } else slow = Math.max(0, slow - 0.5);
     if (!window.room.steady) advance(Math.max(0, Math.min(0.04, gap / 1000)));
     // Drawn on twos when only the breeze and the record are moving; at full rate for anything you touched
     if (now > awake && !busy()) { if (calm && !playing) return; if (now - drawn < 40) return; }
-    drawn = now; draw();
+    drawn = now; const from = performance.now(); draw();
+    if (meter) { gaps.push([gap, performance.now() - from]); if (gaps.length > 90) { const n = gaps.length, by = i => gaps.map(q => q[i]).sort((a, b) => a - b), t = by(0), c = by(1); meter.textContent = [`${Math.round(1000 / t[n >> 1])} fps, slowest ${Math.round(t[n - 1])} ms`, `script ${c[n >> 1].toFixed(1)} ms, slowest ${c[n - 1].toFixed(1)} ms`, `${canvas.width} x ${canvas.height}, quality ${quality.toFixed(2)}${light ? ', light' : ''}`, `ready after ${(lit / 1000).toFixed(1)} s`, chip].join('\n'); gaps.length = 0; } }
   }
 
   // ---------- Input ----------

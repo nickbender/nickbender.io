@@ -247,3 +247,4 @@ html:not(.gl) #crate { display: none; }
 .back:hover { background: #fff6de; }
 .back:active { translate: 2px 2px; box-shadow: 1px 2px 0 rgb(43 26 20 / 0.55); }
 @media print { .brief nav { display: none; } .brief main { padding: 0; } }
+#meter { position: fixed; z-index: 9; top: 0; left: 0; margin: 0; padding: 0.5rem 0.75rem; background: #1b231c; color: #8cf56a; font: 13px/1.5 monospace; white-space: pre-wrap; pointer-events: none; }
