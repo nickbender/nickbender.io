@@ -545,8 +545,8 @@ async function main() {
     } else {
       const s = Math.max(H / PIC[1], W / (W > H * 1.5 ? 2700 : 1460)); open = full = [s, Math.min(0, Math.max(W - WIDE * s, W - 2748 * s)), Math.min(0, (H - PIC[1] * s) * 0.6)];
       big = { x: W / 2, y: H * 0.47, side: Math.min(W * 0.74, H * 0.80) };
-      // Him and every record to begin with; then in on the shelf you picked from, with the player in view. The picture frames itself, so there is nothing to drag.
-      if (W <= H * 2.2) { const f = Math.max(H / PIC[1], W / 1790), c = W / 1010; full = [f, W - 2745 * f, (H - PIC[1] * f) / 2]; open = [c, W - 2730 * c, 0]; rows = [H / 2 - 690 * c, H / 2 - 1030 * c]; }
+      // Him, his desk and the window to begin with: the records are already in a row under the picture. Then over to the shelf you picked from, with the player in view. The picture frames itself, so there is nothing to drag.
+      if (W <= H * 2.2) { const f = Math.max(H / PIC[1], W / 2208), c = W / 960; full = [f, W - 2208 * f, (H - PIC[1] * f) / 2]; open = [c, W - 2818 * c, 0]; rows = [H / 2 - 690 * c, H / 2 - 1030 * c]; }
     }
     aim(); wake();
   }
@@ -577,7 +577,7 @@ async function main() {
     wake();
     if (i === cur && next === null) { if (aside && wide) { setAside(false); if (play && !quiet && !playing && !wanted) cue(buttons()[0].dataset.track); } else if (play) toggle(); else if (wide) flip(1); return; }
     if (T < over2()) { next = [i, play]; halt(); return; } // finish the one in hand first, quickly
-    unlift(); halt(); stowed = aside || !wide; if (aside && wide) down = 0; from = cur; cur = i; next = null; count('Record', sections[i].getAttribute('aria-label')); T = calm ? 9 : stowed ? 1.3 : 0; home = stowed ? 0 : 9; face = 1; along = 0; aside = false;
+    unlift(); halt(); stowed = aside || !wide; if (aside && wide) down = 0; from = cur; cur = i; next = null; count('Record', sections[i].getAttribute('aria-label')); T = calm ? 9 : wide || pan < 0.4 ? (stowed ? 1.3 : 0) : 0.75; /* a phone looks over at the shelf first */ home = stowed ? 0 : 9; face = 1; along = 0; aside = false;
     if (calm) { from = null; yaw = Math.PI; down = pan = 0; low = i > 4 ? 1 : 0; if (!wide) { aside = true; pan = down = 1; } } if (calm || !wide) show(i);
     mark(i);
     if (play && !quiet) cue(sections[i].querySelector('.play').dataset.track); else label();
@@ -781,7 +781,7 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
     const ease = k => 1 - Math.exp(-dt * k), on = wanted ?? playing, seat = on ?? rested; // seat: whose groove the needle is over, turning or not
     const hold = !stowed && from !== null && T >= 0.27 && T < 0.3 && armed > 0.02; // nobody lifts a record from under the needle
     if (T < DONE + 1 && !hold) T += dt * (next ? 3.2 : 1.12);
-    if (home < 1 && armed < 0.25) home = Math.min(1, home + dt * 1.75); // the needle is up, so the old disc can go
+    if (home < 1 && armed < 0.25 && T > 1.15) home = Math.min(1, home + dt * 1.75); // the needle is up, so the old disc can go
     if (T > 1.32 && shown !== cur) show(cur);
     if (from !== null && (stowed ? home === 1 : T > 2.2)) from = null;
     if (next && T >= over2()) { const [i, play] = next; next = null; T = DONE + 1; from = null; if (i !== cur) select(i, play); else if (play) toggle(); }
