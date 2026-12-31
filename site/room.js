@@ -474,7 +474,7 @@ async function main() {
 
   // ---------- What is on his screens ----------
   // An orchestrator and the agents it hands work to, going round forever
-  const GLASS = 0.6; // drawn no bigger than it is ever seen, and in plain memory: reading it back off the graphics card eight times a second is what stutters
+  const GLASS = 0.8; // drawn no bigger than it is ever seen, and in plain memory: reading it back off the graphics card eight times a second is what stutters
   const [glass, g] = (() => { const c = new OffscreenCanvas(1100 * GLASS, 700 * GLASS), x = c.getContext('2d', { willReadFrequently: true }); x.scale(GLASS, GLASS); return [c, x]; })();
   const AGENTS = ['research', 'interface', 'backend', 'tests', 'review', 'docs'], STATE = { wait: '#5b6478', run: '#f2b45c', done: '#7fca8f', ask: '#c79bf0' };
   const PLAN = [ // agent, starts, takes, waits for
@@ -553,10 +553,10 @@ async function main() {
   };
 
   // ---------- Layout ----------
-  let rows = null, low = 0, W, H, S, X0, Y0, wide, dpr = 1, quality = 1, atRest = false, since = 0, big, ledge, view = [1, 0, 0], open, full;
+  let rows = null, low = 0, W, H, S, X0, Y0, wide, dpr = 1, quality = 1, big, ledge, view = [1, 0, 0], open, full;
   const project = (w, out = {}) => { out.x = X0 - S * w[0] / w[2]; out.y = Y0 + S * w[1] / w[2]; out.d = -w[2]; return out; };
   const unproject = (x, y, d) => [(x - X0) / S * d, (Y0 - y) / S * d, -d];
-  const size = () => { dpr = Math.min(devicePixelRatio || 1, 2) * (atRest ? Math.min(1, quality * 2.2) : quality); canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); };
+  const size = () => { dpr = Math.min(devicePixelRatio || 1, 2) * quality; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); };
   function layout() {
     wide = roomy.matches; rows = null;
     root.classList.add('gl'); root.classList.toggle('wide', wide); root.classList.toggle('flat', flat);
@@ -859,17 +859,10 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
     requestAnimationFrame(frame);
     const gap = now - last; last = now; if (gap > 1000) return;
     if (!lit) { lit = now; root.classList.add('lit'); window.ready?.(); }
-    // drop resolution rather than stutter; the text stays sharp as an overlay
-    // How far to drop is worked out from how long the last few frames took, so a machine with no graphics card behind it gets there in a second.
-    if (flat || window.room.steady || now - lit < 400 || !busy()) late.length = 0;
-    else if (gap <= 24) late.splice(0, 2);
-    else if (late.push(gap) >= 4) {
-      const took = late.reduce((a, b) => a + b) / late.length, want = Math.max(0.35, quality * Math.sqrt((light ? 26 : 40) / took));
-      if (took > 60 || late.length > 20) { late.length = 0; light = true; if (want < quality * 0.95) { quality = want; if (live && quality < 0.6) giveUp(); layout(); } }
-    }
+    // Only a machine that is slow the whole time eases off, and only a little: a hitch must never cost sharpness. With no graphics card at all it is the flat version instead.
+    if (flat || window.room.steady || now - lit < 3000 || !busy()) late.length = 0;
+    else { late.push(gap); if (late.length > 90) { const mid = [...late].sort((a, b) => a - b)[45]; late.length = 0; if (mid > 30) { if (!light) light = true; else if (quality > 0.75) { quality = Math.max(0.75, quality - 0.125); layout(); } } } }
     if (!window.room.steady) advance(Math.max(0, Math.min(0.04, gap / 1000)));
-    // Where the detail had to drop, it comes back whenever nothing is moving
-    if (quality < 1) { const go = busy(); if (go) since = now; if (atRest === go && (go || now - since > 350)) { atRest = !go; size(); } }
     // Drawn on twos when only the breeze and the record are moving; at full rate for anything you touched
     if (now > awake && !busy()) { if (calm && !playing) return; if (now - drawn < 40) return; }
     drawn = now; const from = performance.now(); draw();
