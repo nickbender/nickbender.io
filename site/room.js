@@ -18,7 +18,6 @@ const $ = id => document.getElementById(id);
 const canvas = $('stage'), notes = $('notes'), shelf = $('shelf'), deck = $('deck');
 const turn = $('turn'), away = $('away'), nowPlaying = $('now'), stopper = $('stop'), wave = $('wave');
 const sections = [...notes.querySelectorAll('section')];
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const roomy = matchMedia('(min-width: 1020px) and (min-height: 620px)');
 const NOTES = 720; // CSS size of the notes when they are on a sleeve
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -295,7 +294,14 @@ void main(){
     float beam=smoothstep(90.,-40.,abs(at.y-(at.x*.52+190.)-120.))*smoothstep(700.,900.,at.x)*smoothstep(1500.,1200.,at.x); a*=.5*beam*(1.-night); o=vec4(vec3(1.,.92,.72)*a,a*.0); }
 }`;
 
-const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+// With no graphics card behind the page every frame would be worked out by the processor, so it gets the flat version instead: a painted
+// still of the room and real pictures of the covers, everything in its place, nothing redrawn. ?flat shows it anywhere, ?flat=0 never.
+const flatly = new URLSearchParams(location.search).get('flat'), memo = (k, v) => { try { return v === undefined ? sessionStorage.getItem(k) : sessionStorage.setItem(k, v); } catch { return null; } };
+const card = flatly === '' || (flatly === null && memo('flat')) ? null : canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: flatly !== '0' });
+const chip = card ? (x => card.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : card.RENDERER))(card.getExtension('WEBGL_debug_renderer_info')) : 'flat';
+const flat = !card || (flatly !== '0' && /swiftshader|basic render|llvmpipe|software/i.test(chip));
+const gl = flat ? new Proxy({}, { get: () => () => null }) : card; // the flat version asks it for nothing
+const calm = flat || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Compiled in the background where the browser can. If that drags on, the page as written is better than a blank one
 const GIVE_UP = 10000, later = gl?.getExtension('KHR_parallel_shader_compile');
@@ -393,10 +399,16 @@ const picture = async name => {
 };
 const season = window.season ?? 'winter', cels = ['body', 'hands', 'head'];
 
+// The painted still for this season and hour, up only once it has arrived
+const wall = document.createElement('div'); wall.id = 'still';
+async function still() {
+  const i = new Image(), dark = matchMedia('(prefers-color-scheme: dark)').matches; i.src = new URL(`art/flat-${season}-${dark ? 'night' : 'day'}.webp`, import.meta.url); await i.decode(); wall.style.backgroundImage = `url(${i.src})`;
+}
+
 async function main() {
-  if (!gl || !window.OffscreenCanvas) return plain(); // the page as written is already complete
-  const pictures = Promise.all(['room', 'mask', 'dusk', `window-${season}`, `glass-${season}`, ...cels.flatMap(n => [`${n}-colour`, `${n}-shape`])].map(async n => [n, await picture(n)])), shaders = Promise.all([program(COVER), program(SCENE), program(PAINT_F, PAINT_V), program(CUT)]);
-  pictures.catch(() => {}); shaders.catch(() => {}); // both are waited for below
+  if (!window.OffscreenCanvas) return plain(); // the page as written is already complete
+  const pictures = flat ? still() : Promise.all(['room', 'mask', 'dusk', `window-${season}`, `glass-${season}`, ...cels.flatMap(n => [`${n}-colour`, `${n}-shape`])].map(async n => [n, await picture(n)])), shaders = flat ? [{ u: {} }, { u: {} }, { u: {} }, { u: {} }] : Promise.all([program(COVER), program(SCENE), program(PAINT_F, PAINT_V), program(CUT)]);
+  pictures.catch(() => {}); shaders.catch?.(() => {}); // both are waited for below
   await Promise.all([`700 40px ${FONT}`, ...ids.slice(1).map(id => `400 40px "t-${id}"`)].map(f => document.fonts.load(f, 'a').catch(() => {})));
 
   const [cover, scene, cel, cut] = await shaders;
@@ -408,11 +420,11 @@ async function main() {
   texture(UNIT.labels, gl.TEXTURE_2D_ARRAY); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 10, gl.RGBA8, LAB, LAB, COUNT);
   const backTex = texture(UNIT.back); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.generateMipmap(gl.TEXTURE_2D);
   const titleTex = texture(UNIT.title, gl.TEXTURE_2D, false);
-  const flat = size => { const c = new OffscreenCanvas(size, size); return [c, c.getContext('2d')]; };
+  const blankCanvas = size => { const c = new OffscreenCanvas(size, size); return [c, c.getContext('2d')]; };
 
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-  ids.forEach((id, i) => { // the round labels
-    const [c, x] = flat(LAB), [paper, ink] = RECORDS[id].label, s = LAB, side = sections[i].getAttribute('aria-label');
+  if (!flat) ids.forEach((id, i) => { // the round labels
+    const [c, x] = blankCanvas(LAB), [paper, ink] = RECORDS[id].label, s = LAB, side = sections[i].getAttribute('aria-label');
     x.translate(0, s); x.scale(1, -1);
     x.fillStyle = paper; x.fillRect(0, 0, s, s); x.strokeStyle = ink; x.lineWidth = 3;
     x.beginPath(); x.arc(s / 2, s / 2, s * 0.445, 0, 7); x.stroke();
@@ -440,7 +452,7 @@ async function main() {
   // multiplied by shape. Anything that repaints a cel has to divide that out first, or its soft edges turn into a grey line.
   // What is outside the window is painted four times, and the calendar picks. window-* covers that part of the room; glass-* says
   // where there is open sky (red), glass (green) and something that sways (blue).
-  const PANE = [232, 0], bits = Object.fromEntries(await pictures);
+  const PANE = [232, 0], bits = Object.fromEntries(await pictures ?? []);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   const hang = (img, unit = UNIT.art, mips = true) => { const t = texture(unit, gl.TEXTURE_2D, mips); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img); if (mips) gl.generateMipmap(gl.TEXTURE_2D); return t; };
   const cutOut = name => { // the picture, inside its shape
@@ -449,9 +461,9 @@ async function main() {
     gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.useProgram(cut.p); gl.uniform1i(cut.u.art, UNIT.art); gl.uniform1i(cut.u.shape, UNIT.title); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.generateMipmap(gl.TEXTURE_2D); gl.deleteTexture(colour); gl.deleteTexture(shape); gl.bindTexture(gl.TEXTURE_2D, backTex); return t;
   };
-  const art = { plate: null, ...Object.fromEntries(cels.map(n => [n, cutOut(n)])) }; art.plate = hang(bits.room);
-  const inset = (img, x, y) => gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, img); inset(bits[`window-${season}`], ...PANE); gl.generateMipmap(gl.TEXTURE_2D);
-  hang(bits.mask, UNIT.mask, false); inset(bits[`glass-${season}`], PANE[0] / 2, PANE[1] / 2); hang(bits.dusk, UNIT.nightMap, false);
+  const art = flat ? {} : { plate: null, ...Object.fromEntries(cels.map(n => [n, cutOut(n)])) }; if (!flat) art.plate = hang(bits.room);
+  const inset = (img, x, y) => gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, img); if (!flat) { inset(bits[`window-${season}`], ...PANE); gl.generateMipmap(gl.TEXTURE_2D);
+  hang(bits.mask, UNIT.mask, false); inset(bits[`glass-${season}`], PANE[0] / 2, PANE[1] / 2); hang(bits.dusk, UNIT.nightMap, false); }
 
   // A grid to bend, shared by every layer
   const N = 24, grid = [], tri = []; for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) grid.push(i / N, j / N);
@@ -517,10 +529,10 @@ async function main() {
   // ---------- Light or dark ----------
   // Follows the device, and changes when it does
   const dusk = matchMedia('(prefers-color-scheme: dark)'); let night = dusk.matches;
-  function setLights(to) { night = to; root.classList.toggle('night', night); wake(); }
+  function setLights(to) { night = to; root.classList.toggle('night', night); if (flat) still(); wake(); }
 
   // ---------- The notes as a live texture ----------
-  const canDraw = 'texElementSubImage2D' in WebGL2RenderingContext.prototype && 'content' in HTMLCanvasElement.prototype;
+  const canDraw = !flat && 'texElementSubImage2D' in WebGL2RenderingContext.prototype && 'content' in HTMLCanvasElement.prototype;
   let live = false, tw = 0, tries = 0;
   function upload() {
     const w = Math.round(NOTES * Math.min(2, Math.max(1.25, devicePixelRatio || 1)));
@@ -547,7 +559,7 @@ async function main() {
   const size = () => { dpr = Math.min(devicePixelRatio || 1, 2) * (atRest ? Math.min(1, quality * 2.2) : quality); canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); };
   function layout() {
     wide = roomy.matches; rows = null;
-    root.classList.add('gl'); root.classList.toggle('wide', wide);
+    root.classList.add('gl'); root.classList.toggle('wide', wide); root.classList.toggle('flat', flat);
     $('controls').hidden = shelf.hidden = deck.hidden = false; (wide ? $('controls').parentNode : $('room')).append(nowPlaying);
     if (canDraw && tries <= 20 && wide && notes.parentNode !== canvas) { canvas.append(notes); notes.classList.remove('over'); canvas.requestPaint(); }
     if (!wide) { if (notes.previousElementSibling !== $('crate')) { $('crate').after(notes); live = false; tw = 0; } notes.classList.remove('over'); notes.style.cssText = ''; }
@@ -634,7 +646,7 @@ async function main() {
   sound.ended = id => { if (playing !== id) return; const all = buttons(), n = all.findIndex(b => b.dataset.track === id), to = all[(n + 1) % all.length].dataset.track; cue(to); if (document.hidden && sound.buffers[to]?.src) { playing = to; wanted = null; sound.start(to); label(); } }; // a side plays through, and carries on in a pocket
   function halt() { sound.stop(); playing = wanted = rested = null; label(); wake(); }
   function toggle() { if (playing || wanted) pause(); else if (rested) resume(); else cue(buttons()[0].dataset.track); }
-  function flip(to = 1 - face) { if (to !== face) vel += to ? -2.4 : 2.4; face = to; unlift(); label(); if (calm) yaw = Math.PI * face; wake(1500); }
+  function flip(to = 1 - face) { if (to !== face) vel += to ? -2.4 : 2.4; face = to; unlift(); label(); if (calm) { yaw = Math.PI * face; vel = 0; } wake(1500); }
   function setAside(to = !aside) { aside = to; if (!to) face = 1; unlift(); label(); if (calm) down = pan = aside ? 1 : 0; wake(1500); }
   const unlift = () => { over?.classList.remove('on'); over = null; };
 
@@ -737,7 +749,17 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
     gl.bindVertexArray(blank);
   }
 
+  // The flat version of a frame: slide the still to where the camera would be, and hold up the sleeve
+  const sleeve = document.createElement('div'); sleeve.id = 'sleeve'; if (flat) { canvas.before(wall); canvas.after(sleeve); }
+  function lay() {
+    wall.style.backgroundSize = `${WIDE * view[0]}px ${PIC[1] * view[0]}px`; wall.style.backgroundPosition = `${view[1]}px ${view[2]}px`;
+    const up = wide && pose.down < 0.5; sleeve.hidden = !up; if (!wide) return;
+    if (up) { Object.assign(sleeve.style, { left: big.x - big.side / 2 + 'px', top: big.y - big.side / 2 + 'px', width: big.side + 'px', height: big.side + 'px', backgroundColor: getComputedStyle(sections[cur]).getPropertyValue('--paper'), backgroundImage: face ? 'none' : `url(${new URL(`art/cover-${ids[cur]}.webp`, import.meta.url)})` }); }
+    place(sleeveAt(cur, up ? 1 : 0, yaw, true), up ? 1 : 0);
+  }
+
   function draw() {
+    if (flat) return lay();
     const { T, yaw, home, down } = pose;
     const old = from !== null && (stowed ? home < 1 : T < 2), sleeves = [], discs = [];
     // the new record: into your hands on a wide screen, just off the shelf and back on a phone
@@ -831,8 +853,7 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
   }
   const busy = () => T < DONE + 1 || home < 1 || low % 1 > 0 || down % 1 > 0 || Math.abs(pan - (aside ? 1 : 0)) > 0.002 || armed % 1 > 0 || liftK % 1 > 0.004 || pull.some(v => v > 0 && v < 0.997) || Math.abs(vel) > 1e-3 || moving() || Math.abs(px - tx) + Math.abs(py - ty) > 2e-3;
 
-  const chip = (x => gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER))(gl.getExtension('WEBGL_debug_renderer_info'));
-  const late = []; let drawn = 0, deckHot = false, light = /swiftshader|basic render|llvmpipe|software/i.test(chip); // no graphics card behind it: start light
+  const late = []; let drawn = 0, deckHot = false, light = false;
   const meter = new URLSearchParams(location.search).has('fps') && Object.assign(document.createElement('pre'), { id: 'meter' }), gaps = []; if (meter) document.body.append(meter); // nickbender.io/?fps
   function frame(now) {
     requestAnimationFrame(frame);
@@ -840,7 +861,7 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
     if (!lit) { lit = now; root.classList.add('lit'); window.ready?.(); }
     // drop resolution rather than stutter; the text stays sharp as an overlay
     // How far to drop is worked out from how long the last few frames took, so a machine with no graphics card behind it gets there in a second.
-    if (window.room.steady || now - lit < 400 || !busy()) late.length = 0;
+    if (flat || window.room.steady || now - lit < 400 || !busy()) late.length = 0;
     else if (gap <= 24) late.splice(0, 2);
     else if (late.push(gap) >= 4) {
       const took = late.reduce((a, b) => a + b) / late.length, want = Math.max(0.35, quality * Math.sqrt((light ? 26 : 40) / took));
@@ -925,13 +946,13 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
 
   Object.values(bits).forEach(b => b.close());
   { const home = sections[0], card = $('card'); for (const q of ['h1', '.role', '.line', '.reach']) card.append(home.querySelector(q).cloneNode(true)); }
-  for (let i = 0; i < COUNT; i++) paint(i);
+  if (!flat) for (let i = 0; i < COUNT; i++) paint(i);
   gl.activeTexture(gl.TEXTURE0 + UNIT.covers); gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
   layout(); show(0); mark(0); setLights(night); label();
   let sizing; addEventListener('resize', () => { clearTimeout(sizing); sizing = setTimeout(layout, 80); });
   dusk.addEventListener('change', e => setLights(e.matches));
   document.addEventListener('visibilitychange', () => { if (!document.hidden && playing) sound.ctx.resume(); wake(); });
-  canvas.addEventListener('webglcontextlost', () => { sound.ctx && sound.stop(); plain(); });
+  canvas.addEventListener('webglcontextlost', () => { sound.ctx && sound.stop(); fall(); });
   addEventListener('keydown', e => { if (e.key === 'Escape') pause(); });
   stopper.onclick = toggle;
   window.room = { select, flip, setAside, lights: setLights, him, step: dt => { advance(dt); }, draw, steady: false, get state() { return { live, T, cur, shown, face, yaw, playing, wanted, rested, along, motor, armed, quality, aside, down, lit: !!lit, M: !!M, over: over?.textContent }; } };
@@ -943,4 +964,9 @@ function plain() { // anything unexpected: back to the page as written
   root.classList.remove('gl', 'wide', 'home', 'lit', 'early', 'night'); window.ready?.(); $('controls').hidden = shelf.hidden = deck.hidden = true;
   $('room').after(notes); nowPlaying.hidden = true; $('crate')?.remove(); $('onward')?.remove(); notes.style.cssText = ''; sections.forEach(s => { s.hidden = false; });
 }
-main().catch(err => { console.error(err); plain(); });
+function fall() { // the graphics card gave out or never got going: start again, flat the second time
+  const n = +memo('lost') + 1; memo('lost', n); if (!lost || flat || n > 3 || memo('lost') !== `${n}`) return plain();
+  if (n > 1 || !root.classList.contains('lit')) memo('flat', 1); location.reload();
+}
+const lost = flatly === null;
+main().catch(err => { console.error(err); fall(); });
