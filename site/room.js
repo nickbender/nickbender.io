@@ -301,7 +301,7 @@ const card = flatly === '' || (flatly === null && memo('flat')) ? null : canvas.
 const chip = card ? (x => card.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : card.RENDERER))(card.getExtension('WEBGL_debug_renderer_info')) : 'flat';
 const flat = !card || (flatly !== '0' && /swiftshader|basic render|llvmpipe|software/i.test(chip));
 const gl = flat ? new Proxy({}, { get: () => () => null }) : card; // the flat version asks it for nothing
-const calm = flat || matchMedia('(prefers-reduced-motion: reduce)').matches;
+let calm = flat || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Compiled in the background where the browser can. If that drags on, the page as written is better than a blank one
 const GIVE_UP = 10000, later = gl?.getExtension('KHR_parallel_shader_compile');
@@ -553,10 +553,10 @@ async function main() {
   };
 
   // ---------- Layout ----------
-  let rows = null, low = 0, W, H, S, X0, Y0, wide, dpr = 1, quality = 1, big, ledge, view = [1, 0, 0], open, full;
+  let rows = null, low = 0, W, H, S, X0, Y0, wide, dpr = 1, big, ledge, view = [1, 0, 0], open, full;
   const project = (w, out = {}) => { out.x = X0 - S * w[0] / w[2]; out.y = Y0 + S * w[1] / w[2]; out.d = -w[2]; return out; };
   const unproject = (x, y, d) => [(x - X0) / S * d, (Y0 - y) / S * d, -d];
-  const size = () => { dpr = Math.min(devicePixelRatio || 1, 2) * quality; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); };
+  const size = () => { dpr = Math.min(devicePixelRatio || 1, 2); canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); };
   function layout() {
     wide = roomy.matches; rows = null;
     root.classList.add('gl'); root.classList.toggle('wide', wide); root.classList.toggle('flat', flat);
@@ -792,7 +792,7 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
     gl.uniform4fv(u.lift, lift); gl.uniform1f(u.liftK, liftK);
     const f = (x0, y0, x1, y1) => [x0 * K, canvas.height - y1 * K, x1 * K, canvas.height - y0 * K]; gl.uniform1f(u.night, +night);
     const seen = wide && h > 0.6 ? mine : null, c = seen && project(seen.pos), r = seen && HALF * S / c.d; gl.uniform4fv(u.card, seen ? f(c.x - r * Math.max(0.05, Math.abs(seen.R[0][0])), c.y - r, c.x + r * Math.max(0.05, Math.abs(seen.R[0][0])), c.y + r) : [0, 0, 0, 0]); gl.uniform1f(u.cardK, ramp(0.6, 1, seen ? h : 0));
-    gl.uniform1i(u.aa, K >= 1.5 || light ? 2 : 4);
+    gl.uniform1i(u.aa, K >= 1.5 ? 2 : 4);
     // only drawn where something in 3D can be: the player, and a box round each sleeve and record in the air
     const boxes = [], at = (x, y) => [x * view[0] + view[1], y * view[0] + view[2]], m = 24 * H / 900, add4 = b => { // boxes that touch become one, so no edge is laid down twice
       for (let i = 0; i < boxes.length; i++) { const o = boxes[i]; if (b[0] <= o[2] + 2 && b[2] >= o[0] - 2 && b[1] <= o[3] + 2 && b[3] >= o[1] - 2) { boxes.splice(i, 1); return add4([Math.min(b[0], o[0]), Math.min(b[1], o[1]), Math.max(b[2], o[2]), Math.max(b[3], o[3])]); } }
@@ -853,20 +853,21 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
   }
   const busy = () => T < DONE + 1 || home < 1 || low % 1 > 0 || down % 1 > 0 || Math.abs(pan - (aside ? 1 : 0)) > 0.002 || armed % 1 > 0 || liftK % 1 > 0.004 || pull.some(v => v > 0 && v < 0.997) || Math.abs(vel) > 1e-3 || moving() || Math.abs(px - tx) + Math.abs(py - ty) > 2e-3;
 
-  const late = []; let drawn = 0, deckHot = false, light = false;
+  const late = []; let drawn = 0, deckHot = false;
   const meter = new URLSearchParams(location.search).has('fps') && Object.assign(document.createElement('pre'), { id: 'meter' }), gaps = []; if (meter) document.body.append(meter); // nickbender.io/?fps
   function frame(now) {
     requestAnimationFrame(frame);
     const gap = now - last; last = now; if (gap > 1000) return;
     if (!lit) { lit = now; root.classList.add('lit'); window.ready?.(); }
-    // Only a machine that is slow the whole time eases off, and only a little: a hitch must never cost sharpness, nor must a browser held to 30 frames a second to save power. With no graphics card at all it is the flat version instead.
-    if (flat || window.room.steady || now - lit < 3000 || !busy()) late.length = 0;
-    else { late.push(gap); if (late.length > 90) { const mid = [...late].sort((a, b) => a - b)[45]; late.length = 0; if (mid > 40) { if (!light) light = true; else if (quality > 0.75) { quality = Math.max(0.75, quality - 0.125); layout(); } } } }
-    if (!window.room.steady) advance(Math.max(0, Math.min(0.04, gap / 1000)));
+    // The picture is always drawn in full. The records move in poses, 12 to 24 a second, so 30 frames or even 15 still show all of it.
+    // Below about 10 it isn't motion any more: then he holds still and records change at once, as for anyone who asks for less motion.
+    if (calm || window.room.steady || now - lit < 3000 || !busy()) late.length = 0;
+    else { late.push(gap); if (late.length > 24) { const mid = [...late].sort((a, b) => a - b)[12]; late.length = 0; if (mid > 95) { calm = true; him.shut = 0; } } }
+    if (!window.room.steady) advance(Math.max(0, Math.min(0.1, gap / 1000)));
     // Drawn on twos when only the breeze and the record are moving; at full rate for anything you touched
     if (now > awake && !busy()) { if (calm && !playing) return; if (now - drawn < 40) return; }
     drawn = now; const from = performance.now(); draw();
-    if (meter && busy()) { gaps.push([gap, performance.now() - from]); if (gaps.length > 90) /* only what is moving: at rest the browser slows itself down */ { const n = gaps.length, by = i => gaps.map(q => q[i]).sort((a, b) => a - b), t = by(0), c = by(1); meter.textContent = [`${Math.round(1000 / t[n >> 1])} fps while moving, slowest ${Math.round(t[n - 1])} ms`, `script ${c[n >> 1].toFixed(1)} ms, slowest ${c[n - 1].toFixed(1)} ms`, `${canvas.width} x ${canvas.height}, quality ${quality.toFixed(2)}${light ? ', light' : ''}, screen scale ${devicePixelRatio}`, `ready after ${(lit / 1000).toFixed(1)} s`, chip].join('\n'); gaps.length = 0; } }
+    if (meter && busy()) { gaps.push([gap, performance.now() - from]); if (gaps.length > 90) /* only what is moving: at rest the browser slows itself down */ { const n = gaps.length, by = i => gaps.map(q => q[i]).sort((a, b) => a - b), t = by(0), c = by(1); meter.textContent = [`${Math.round(1000 / t[n >> 1])} fps while moving, slowest ${Math.round(t[n - 1])} ms`, `script ${c[n >> 1].toFixed(1)} ms, slowest ${c[n - 1].toFixed(1)} ms`, `${canvas.width} x ${canvas.height}, ${calm ? 'still, ' : ''}screen scale ${devicePixelRatio}`, `ready after ${(lit / 1000).toFixed(1)} s`, chip].join('\n'); gaps.length = 0; } }
   }
 
   // ---------- Input ----------
@@ -948,7 +949,7 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
   canvas.addEventListener('webglcontextlost', () => { sound.ctx && sound.stop(); fall(); });
   addEventListener('keydown', e => { if (e.key === 'Escape') pause(); });
   stopper.onclick = toggle;
-  window.room = { select, flip, setAside, lights: setLights, him, step: dt => { advance(dt); }, draw, steady: false, get state() { return { live, T, cur, shown, face, yaw, playing, wanted, rested, along, motor, armed, quality, aside, down, lit: !!lit, M: !!M, over: over?.textContent }; } };
+  window.room = { select, flip, setAside, lights: setLights, him, step: dt => { advance(dt); }, draw, steady: false, get state() { return { live, T, cur, shown, face, yaw, playing, wanted, rested, along, motor, armed, calm, aside, down, lit: !!lit, M: !!M, over: over?.textContent }; } };
   if (window.early) select(window.early, false);
   last = performance.now(); requestAnimationFrame(frame);
 }
