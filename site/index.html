@@ -25,6 +25,9 @@
     // room (art/still-*.webp), which the live one replaces without moving; on a bigger screen it is the live room itself.
     {
       const c = document.documentElement.classList, phone = !matchMedia('(min-width: 1020px) and (min-height: 620px)').matches, night = matchMedia('(prefers-color-scheme: dark)').matches;
+      // Opening /?me once stops this device being counted as a visitor; /?me=0 counts it again
+      const q = new URLSearchParams(location.search);
+      if (q.has('me')) { try { q.get('me') === '0' ? localStorage.removeItem('umami.disabled') : localStorage.setItem('umami.disabled', 1); } catch {} history.replaceState(null, '', location.pathname); }
       // The window shows the season it is in Boise. ?season=spring and so on shows another
       const all = ['winter', 'spring', 'summer', 'autumn'], ask = new URLSearchParams(location.search).get('season');
       window.season = all.includes(ask) ? ask : all[Math.floor((new Date().getMonth() + 1) % 12 / 3)];
