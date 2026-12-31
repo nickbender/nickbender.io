@@ -859,9 +859,9 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
     requestAnimationFrame(frame);
     const gap = now - last; last = now; if (gap > 1000) return;
     if (!lit) { lit = now; root.classList.add('lit'); window.ready?.(); }
-    // Only a machine that is slow the whole time eases off, and only a little: a hitch must never cost sharpness. With no graphics card at all it is the flat version instead.
+    // Only a machine that is slow the whole time eases off, and only a little: a hitch must never cost sharpness, nor must a browser held to 30 frames a second to save power. With no graphics card at all it is the flat version instead.
     if (flat || window.room.steady || now - lit < 3000 || !busy()) late.length = 0;
-    else { late.push(gap); if (late.length > 90) { const mid = [...late].sort((a, b) => a - b)[45]; late.length = 0; if (mid > 30) { if (!light) light = true; else if (quality > 0.75) { quality = Math.max(0.75, quality - 0.125); layout(); } } } }
+    else { late.push(gap); if (late.length > 90) { const mid = [...late].sort((a, b) => a - b)[45]; late.length = 0; if (mid > 40) { if (!light) light = true; else if (quality > 0.75) { quality = Math.max(0.75, quality - 0.125); layout(); } } } }
     if (!window.room.steady) advance(Math.max(0, Math.min(0.04, gap / 1000)));
     // Drawn on twos when only the breeze and the record are moving; at full rate for anything you touched
     if (now > awake && !busy()) { if (calm && !playing) return; if (now - drawn < 40) return; }
