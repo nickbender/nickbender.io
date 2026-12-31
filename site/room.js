@@ -866,7 +866,7 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
     // Drawn on twos when only the breeze and the record are moving; at full rate for anything you touched
     if (now > awake && !busy()) { if (calm && !playing) return; if (now - drawn < 40) return; }
     drawn = now; const from = performance.now(); draw();
-    if (meter) { gaps.push([gap, performance.now() - from]); if (gaps.length > 90) { const n = gaps.length, by = i => gaps.map(q => q[i]).sort((a, b) => a - b), t = by(0), c = by(1); meter.textContent = [`${Math.round(1000 / t[n >> 1])} fps, slowest ${Math.round(t[n - 1])} ms`, `script ${c[n >> 1].toFixed(1)} ms, slowest ${c[n - 1].toFixed(1)} ms`, `${canvas.width} x ${canvas.height}, quality ${quality.toFixed(2)}${light ? ', light' : ''}`, `ready after ${(lit / 1000).toFixed(1)} s`, chip].join('\n'); gaps.length = 0; } }
+    if (meter && busy()) { gaps.push([gap, performance.now() - from]); if (gaps.length > 90) /* only what is moving: at rest the browser slows itself down */ { const n = gaps.length, by = i => gaps.map(q => q[i]).sort((a, b) => a - b), t = by(0), c = by(1); meter.textContent = [`${Math.round(1000 / t[n >> 1])} fps while moving, slowest ${Math.round(t[n - 1])} ms`, `script ${c[n >> 1].toFixed(1)} ms, slowest ${c[n - 1].toFixed(1)} ms`, `${canvas.width} x ${canvas.height}, quality ${quality.toFixed(2)}${light ? ', light' : ''}, screen scale ${devicePixelRatio}`, `ready after ${(lit / 1000).toFixed(1)} s`, chip].join('\n'); gaps.length = 0; } }
   }
 
   // ---------- Input ----------
