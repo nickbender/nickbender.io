@@ -117,9 +117,9 @@ const vec3 SHINE=normalize(vec3(-.35,.80,.45)), INK=vec3(.17,.10,.07);
 float line(float d,float w,float f){ return smoothstep(w+f,w-f,abs(d)); }
 vec3 desk(){ return mix(vec3(.94,.90,.82),vec3(.86,.66,.48),night); }   // the light where the player stands
 vec3 hand(){ return mix(vec3(1.,.985,.95),vec3(.80,.74,.70),night); }   // and on whatever is held up close
-vec3 vinyl(vec2 q,vec3 v,mat3 R,vec4 info,float foot,vec3 mul){
-  float r=length(q), cs=cos(info.z), sn=sin(info.z); vec2 m=mat2(cs,-sn,sn,cs)*q; if(v.z<0.) m.x=-m.x; float ma=atan(m.y,m.x);
-  if(r<.345){ vec3 c=texture(labels,vec3(m/.345*.5+.5,info.y)).rgb*mul; return mix(c,INK,line(r-.345,.006,foot)); }
+vec3 vinyl(vec2 q,vec2 qx,vec2 qy,vec3 v,mat3 R,vec4 info,float foot,vec3 mul){
+  float r=length(q), cs=cos(info.z), sn=sin(info.z); mat2 turn=mat2(cs,-sn,sn,cs); vec2 m=turn*q; if(v.z<0.) m.x=-m.x; float ma=atan(m.y,m.x);
+  if(r<.345){ vec3 c=textureGrad(labels,vec3(m/.345*.5+.5,info.y),turn*qx/.69,turn*qy/.69).rgb*mul; return mix(c,INK,line(r-.345,.006,foot)); }
   vec3 c=vec3(.115,.105,.110)*mix(vec3(1.),mul,.6);
   // grooves: a few drawn rings, never quite closed, going round with the record
   float n=26., i=floor(r*n), f=fract(r*n)-.5, on=step(.42,fract(hash(vec2(i,3.))*7.+ma*.159*(1.+floor(hash(vec2(i,9.))*2.)))); c+=vec3(.070,.064,.062)*on*line(f,.09,foot*n)*step(.39,r)*step(r,.96);
@@ -146,11 +146,11 @@ float slab(vec2 g,vec4 b,float r){ vec2 q=abs(g-(b.xy+b.zw)*.5)-(b.zw-b.xy)*.5+r
 // Near things are drawn a little too near while it turns, the way you would push it with a pencil.
 bool sheet(int i,vec2 px,inout vec4 c,inout float best){
   vec3 rd=ray(px); float H=sInfo[i].x; vec4 fl=sFlex[i]; vec3 zs=vec3(1.,1.,1./fl.w), a=((EYE-sPos[i])*zs)*sR[i]/H, d=(rd*zs)*sR[i]/H; float t0=-dot(a,d)/dot(d,d); a+=d*t0;
-  float tn=1e4; vec3 p=vec3(0.); float sd=0.;
+  float tn=1e4; vec3 p=vec3(0.), eye=a-d*t0; float sd=0.;
   float A=-(fl.x*d.x*d.x+fl.y*d.y*d.y+fl.z*d.x*d.y), B=d.z-(2.*fl.x*a.x*d.x+2.*fl.y*a.y*d.y+fl.z*(a.x*d.y+a.y*d.x)), C0=a.z-(fl.x*(a.x*a.x-.35)+fl.y*(a.y*a.y-.35)+fl.z*a.x*a.y);
   for(int s=0;s<2;s++){ float th=s==0?.030:-.030, C=C0-th; vec2 t=vec2(1e4); if(abs(A)<1e-5) t.x=-C/B; else { float q=B*B-4.*A*C; if(q>0.){ q=-.5*(B+(B<0.?-1.:1.)*sqrt(q)); t=vec2(q/A,C/q); } }
-    for(int j=0;j<2;j++){ vec3 h=a+d*t[j]; if(max(abs(h.x),abs(h.y))<=1.&&t[j]<tn){ tn=t[j]; p=h; sd=s==0?1.:-1.; } } }
-  for(int s=0;s<4;s++){ int ax=s/2; float w=(s%2==0?1.:-1.), t=(w-a[ax])/d[ax]; vec3 h=a+d*t; float z=h.z-(fl.x*(h.x*h.x-.35)+fl.y*(h.y*h.y-.35)+fl.z*h.x*h.y); if(abs(z)<=.030&&abs(h[1-ax])<=1.&&t<tn){ tn=t; p=h; sd=0.; } }
+    for(int j=0;j<2;j++){ float tj=j==0?t.x:t.y; vec3 h=a+d*tj; if(max(abs(h.x),abs(h.y))<=1.&&tj<tn){ tn=tj; p=h; sd=s==0?1.:-1.; } } }
+  for(int s=0;s<4;s++){ bool ax=s<2; float w=(s==0||s==2)?1.:-1., t=ax?(w-a.x)/d.x:(w-a.y)/d.y; vec3 h=a+d*t; float z=h.z-(fl.x*(h.x*h.x-.35)+fl.y*(h.y*h.y-.35)+fl.z*h.x*h.y); if(abs(z)<=.030&&abs(ax?h.y:h.x)<=1.&&t<tn){ tn=t; p=h; sd=0.; } }
   float far=tn+t0; if(tn>9e3||far<0.||far>=best) return false; best=far;
   vec2 uv=p.xy*.5+.5, sq=p.xy+float(boilN)*vec2(3.7,9.1); float f=far/S/H, mm=1.-max(abs(p.x),abs(p.y)); vec3 al;
   float w=.0080+f*1.6+boilK*(.004+.016*noise(sq*2.2)), ink=smoothstep(w,w-.0008,mm+(noise(p.xy*4.)-.5)*.004)*.95;
@@ -158,15 +158,18 @@ bool sheet(int i,vec2 px,inout vec4 c,inout float best){
   // cel light from the window: one hard edge that travels over the bend as it turns, broken up like a loaded brush
   vec3 N=normalize(sR[i]*vec3(-(2.*fl.x*p.x+fl.z*p.y),-(2.*fl.y*p.y+fl.z*p.x),1.))*sd; float lam=dot(N,normalize(vec3(-.50,.30,.80)))+boilK*(noise(sq*1.7)-.5)*.05, st=(noise(vec2((p.x*.8+p.y)*13.,float(boilN)*3.+p.x*1.5))-.5)*.13*boilK;
   vec3 mul=hand()*mix(vec3(.66,.60,.66),vec3(1.),smoothstep(.565,.58,lam+st)); mul*=1.+.26*boilK*smoothstep(.945,.955,lam+st*.5);
-  if(sd>0.) al=texture(covers,vec3(uv,sInfo[i].y)).rgb*mul;
+  // how far the picture moves from one pixel to the next, worked out from the surface itself
+  vec3 fn=vec3(-(2.*fl.x*p.x+fl.z*p.y),-(2.*fl.y*p.y+fl.z*p.x),1.), dx=(ray(px+vec2(1.,0.))*zs)*sR[i], dy=(ray(px+vec2(0.,1.))*zs)*sR[i]; float reach=dot(fn,p-eye);
+  vec2 gx=(eye+dx*reach/dot(fn,dx)-p).xy*.5, gy=(eye+dy*reach/dot(fn,dy)-p).xy*.5;
+  if(sd>0.) al=textureGrad(covers,vec3(uv,sInfo[i].y),gx,gy).rgb*mul;
   else {
     vec2 bu=vec2(1.-uv.x,1.-uv.y); al=sPaper[i]*(1.+(noise(uv*vec2(30.,260.))-.5)*.018+(noise(uv*420.)-.5)*.022);
     if(sInfo[i].z>.5){
-      vec4 tx=texture(back,bu,-.6);
+      vec4 tx=textureGrad(back,bu,gx*.66,gy*.66);
       if(liftK>.001){ // the lettering under the pointer comes up off the card
         vec2 lo=lift.xy,hi=lift.zw,mid=(lo+hi)*.5; vec2 inb=step(lo,bu)*step(bu,hi); tx*=1.-inb.x*inb.y*step(.02,liftK);
         float z=liftK; vec2 up=vec2(-.0015,-.0070)*z; vec2 at=(bu-mid-up)/(1.+.045*z)+mid;
-        vec2 ia=step(lo,at)*step(at,hi); vec4 u4=texture(back,at,-.6)*ia.x*ia.y; tx=tx*(1.-u4.a)+u4;
+        vec2 ia=step(lo,at)*step(at,hi); vec4 u4=textureGrad(back,at,gx*.66,gy*.66)*ia.x*ia.y; tx=tx*(1.-u4.a)+u4;
       }
       al=al*(1.-tx.a)+tx.rgb;
     }
@@ -182,20 +185,24 @@ void shadeAt(vec2 px,inout vec4 c){
   { float t=${(PLATTER[1]).toFixed(5)}/rd.y; if(t>0.) for(int i=0;i<2;i++) if(dInfo[i].w>.5&&dPos[i].y>${(PLATTER[1] + 0.004).toFixed(4)}){ vec3 P=rd*t; float up=dPos[i].y-(0.)-1.*(${(PLATTER[1]).toFixed(5)}); vec2 q=P.xz-dPos[i].xz-vec2(.10,.05)*up; vec3 w=P-vec3(${PLATTER.map(v => v.toFixed(5)).join(',')}); float on=step(length(w.xz),.099); over(c,vec3(.08,.04,.03),on*.42*smoothstep(.006+up*.10,-.006-up*.10,length(q)-dInfo[i].x)*smoothstep(.30,.05,up)); } }
   bool high=false;
   for(int i=0;i<2;i++) if(dInfo[i].w>.5){
-    vec3 a=(EYE-dPos[i])*dR[i], b=rd*dR[i]; float t=-a.z/b.z; vec2 q=(a+b*t).xy/dInfo[i].x; float r=length(q);
-    if(t>0.&&t<best&&r<1.&&r>.022){ best=t+.034; high=dPos[i].y>${(PLATTER[1] + 0.02).toFixed(4)}; float near=smoothstep(.10,.0,dPos[i].y-(0.)-1.*(${PLATTER[1].toFixed(5)})); c=vec4(vinyl(q,-b,dR[i],dInfo[i],t/S/dInfo[i].x/max(abs(b.z),.2),mix(hand(),desk(),near)),1.); }
+    vec3 a=(EYE-dPos[i])*dR[i], b=rd*dR[i]; float t=-a.z/b.z; vec2 q=(a+b*t).xy/dInfo[i].x; float r=length(q); vec3 bx=ray(px+wob+vec2(1.,0.))*dR[i], by=ray(px+wob+vec2(0.,1.))*dR[i]; vec2 qx=(a-bx*a.z/bx.z).xy/dInfo[i].x-q, qy=(a-by*a.z/by.z).xy/dInfo[i].x-q;
+    if(t>0.&&t<best&&r<1.&&r>.022){ best=t+.034; high=dPos[i].y>${(PLATTER[1] + 0.02).toFixed(4)}; float near=smoothstep(.10,.0,dPos[i].y-(0.)-1.*(${PLATTER[1].toFixed(5)})); c=vec4(vinyl(q,qx,qy,-b,dR[i],dInfo[i],t/S/dInfo[i].x/max(abs(b.z),.2),mix(hand(),desk(),near)),1.); }
   }
   if(!high) armAt(px,c);
-  for(int i=0;i<sleeves;i++) if(!sheet(i,px+wob,c,best)&&dot(sSmear[i],sSmear[i])>4.){
-    // drawn motion: the edge it is leaving behind drags out in strokes of uneven length
-    vec2 v=sSmear[i], n=normalize(vec2(-v.y,v.x)); float h=noise(vec2(dot(px,n)/(13.*k),float(boilN)*7.)); h=smoothstep(.30,.85,h)*1.1; vec4 q=c; float far=best;
-    if(h>.04&&(sheet(i,px+wob+v*h*.45,q,far)||sheet(i,px+wob+v*h,q,far))) c=vec4(q.rgb*vec3(.96,.92,.90),1.);
+  for(int i=0;i<sleeves;i++){
+    // the sleeve itself, or failing that drawn motion: the edge it is leaving behind drags out in strokes of uneven length
+    vec2 v=sSmear[i]; float h=0.;
+    for(int k0=0;k0<3;k0++){
+      if(k0==1){ if(dot(v,v)<=4.) break; vec2 n=normalize(vec2(-v.y,v.x)); h=smoothstep(.30,.85,noise(vec2(dot(px,n)/(13.*k),float(boilN)*7.)))*1.1; if(h<=.04) break; }
+      vec4 q=c; float far=best; if(sheet(i,px+wob+v*h*(k0==1?.45:1.),q,far)){ if(k0==0){ c=q; best=far; } else c=vec4(q.rgb*vec3(.96,.92,.90),1.); break; }
+    }
   }
 }
 void main(){
   vec2 g=gl_FragCoord.xy; vec4 sum=vec4(0.), c;
-  if(aa==4){ shadeAt(g+vec2(-.125,-.375),c); sum+=c; shadeAt(g+vec2(.375,-.125),c); sum+=c; shadeAt(g+vec2(.125,.375),c); sum+=c; shadeAt(g+vec2(-.375,.125),c); sum+=c; sum*=.25; }
-  else { shadeAt(g+vec2(-.25,-.25),c); sum+=c; shadeAt(g+vec2(.25,.25),c); sum+=c; sum*=.5; }
+  // a loop, not four calls in a row: Direct3D copies out every call, and took over a minute to compile them
+  for(int i=0;i<aa;i++){ vec2 at=aa==4?(i==0?vec2(-.125,-.375):i==1?vec2(.375,-.125):i==2?vec2(.125,.375):vec2(-.375,.125)):(i==0?vec2(-.25):vec2(.25)); shadeAt(g+at,c); sum+=c; }
+  sum/=float(aa);
   o=sum;
 }`;
 
@@ -290,16 +297,17 @@ void main(){
 
 const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
 
-function program(fs, vs = VERT) {
-  const p = gl.createProgram();
+// Compiled in the background where the browser can. If that drags on, the page as written is better than a blank one
+const GIVE_UP = 10000, later = gl?.getExtension('KHR_parallel_shader_compile');
+async function program(fs, vs = VERT) {
+  const p = gl.createProgram(), made = [], from = performance.now();
   for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
     const s = gl.createShader(type);
-    gl.shaderSource(s, src); gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
-    gl.attachShader(p, s);
+    gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); made.push(s);
   }
   gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  while (later && !gl.getProgramParameter(p, later.COMPLETION_STATUS_KHR)) { if (gl.isContextLost() || performance.now() - from > GIVE_UP) throw new Error('The drawing took too long to get ready'); await new Promise(r => setTimeout(r, 16)); }
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(made.map(s => gl.getShaderInfoLog(s)).join('\n') + gl.getProgramInfoLog(p));
   const u = {};
   for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) {
     const { name } = gl.getActiveUniform(p, i);
@@ -382,7 +390,7 @@ async function main() {
   if (!gl || !window.OffscreenCanvas) return plain(); // the page as written is already complete
   await Promise.all([`700 40px ${FONT}`, ...ids.slice(1).map(id => `400 40px "t-${id}"`)].map(f => document.fonts.load(f, 'a').catch(() => {})));
 
-  const cover = program(COVER), scene = program(SCENE), cel = program(PAINT_F, PAINT_V);
+  const [cover, scene, cel, cut] = await Promise.all([program(COVER), program(SCENE), program(PAINT_F, PAINT_V), program(CUT)]);
   for (const pr of [cover, scene, cel]) { gl.useProgram(pr.p); for (const [n, u] of Object.entries(UNIT)) if (pr.u[n]) gl.uniform1i(pr.u[n], u); }
   const blank = gl.createVertexArray(); gl.bindVertexArray(blank);
   const fb = gl.createFramebuffer(), ART = 1024, LAB = 512;
@@ -428,7 +436,6 @@ async function main() {
   const cels = ['body', 'hands', 'head'], names = ['room', 'mask', 'dusk', `window-${season}`, `glass-${season}`, ...cels.flatMap(n => [`${n}-colour`, `${n}-shape`])], bits = Object.fromEntries(await Promise.all(names.map(async n => [n, await picture(n)])));
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   const hang = (img, unit = UNIT.art, mips = true) => { const t = texture(unit, gl.TEXTURE_2D, mips); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img); if (mips) gl.generateMipmap(gl.TEXTURE_2D); return t; };
-  const cut = program(CUT);
   const cutOut = name => { // the picture, inside its shape
     const { width: w, height: h } = bits[`${name}-colour`], colour = hang(bits[`${name}-colour`], UNIT.art, false), shape = hang(bits[`${name}-shape`], UNIT.title, false), t = texture(UNIT.back);
     gl.texStorage2D(gl.TEXTURE_2D, 1 + Math.floor(Math.log2(Math.max(w, h))), gl.RGBA8, w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
