@@ -403,7 +403,7 @@ const season = window.season ?? 'winter', cels = ['body', 'hands', 'head'];
 // The painted still for this season and hour, up only once it has arrived
 const wall = document.createElement('div'); wall.id = 'still';
 async function still() {
-  const i = new Image(), dark = matchMedia('(prefers-color-scheme: dark)').matches; i.src = new URL(`art/flat-${season}-${dark ? 'night' : 'day'}.webp`, import.meta.url); await i.decode(); wall.style.backgroundImage = `url(${i.src})`;
+  const i = new Image(); i.src = new URL(`art/flat-${season}-${isNight() ? 'night' : 'day'}.webp`, import.meta.url); await i.decode(); wall.style.backgroundImage = `url(${i.src})`;
 }
 
 async function main() {
@@ -528,8 +528,8 @@ async function main() {
   })();
 
   // ---------- Light or dark ----------
-  // Follows the device, and changes when it does
-  const dusk = matchMedia('(prefers-color-scheme: dark)'); let night = dusk.matches;
+  // Follows the visitor's clock, and changes when the sun goes down on an open page
+  let night = isNight();
   function setLights(to) { night = to; root.classList.toggle('night', night); if (flat) still(); wake(); }
 
   // ---------- The notes as a live texture ----------
@@ -955,8 +955,8 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
   gl.activeTexture(gl.TEXTURE0 + UNIT.covers); gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
   layout(); show(0); mark(0); setLights(night); label();
   let sizing; addEventListener('resize', () => { clearTimeout(sizing); sizing = setTimeout(layout, 80); });
-  dusk.addEventListener('change', e => setLights(e.matches));
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && playing) sound.ctx.resume(); wake(); });
+  const look = () => { if (isNight() !== night) setLights(!night); }; setInterval(look, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { look(); if (playing) sound.ctx.resume(); } wake(); });
   canvas.addEventListener('webglcontextlost', () => { sound.ctx && sound.stop(); memo('at', aside ? '' : cur); fall(); });
   addEventListener('keydown', e => { if (e.key === 'Escape') pause(); });
   stopper.onclick = toggle;
