@@ -10,7 +10,7 @@
 // HTML-in-Canvas it is drawn into the scene as a texture; everywhere else the
 // same element is laid over the sleeve with a matrix3d.
 
-import drawing from './covers.js';
+import drawing from './covers.js?v=2';
 import { waves } from './waves.js';
 
 const root = document.documentElement;
@@ -638,7 +638,7 @@ async function main() {
     notes.querySelectorAll('.play').forEach(b => b.setAttribute('aria-pressed', b.dataset.track === on));
     const held = playing ?? rested; stopper.textContent = held ? nameOf(held) : wanted ? `Loading ${sections[cur].getAttribute('aria-label')}` : ''; stopper.setAttribute('aria-label', `${on ? 'Pause' : 'Resume'} ${stopper.textContent}`); stopper.classList.toggle('on', !!on); nowPlaying.hidden = !on && !rested; ink();
     deck.textContent = deck.title = on ? 'Pause' : rested ? 'Resume' : 'Play';
-    turn.textContent = face ? 'See the Cover' : 'See the Tracks'; turn.hidden = aside; away.textContent = aside ? (cur ? `Back to ${sections[cur].getAttribute('aria-label')}` : 'How I Build') : 'Put It Back'; root.classList.toggle('looking', aside);
+    turn.textContent = face ? 'See the Cover' : 'See the Tracks'; turn.hidden = aside; away.textContent = aside ? (cur ? `Back to ${sections[cur].getAttribute('aria-label')}` : 'How I Work') : 'Put It Back'; root.classList.toggle('looking', aside);
   }
   let quiet = false; // pause the music and it stays off as you look through the records, until you press play
   function pause() { const id = playing ?? wanted; if (!id) return; quiet = true; rested = id; sound.stop(); playing = wanted = null; label(); wake(1500); }
@@ -928,7 +928,7 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
   turn.onclick = () => flip(); away.onclick = () => setAside();
   deck.onclick = () => toggle(); deck.onpointerenter = () => { deckHot = true; wake(); }; deck.onpointerleave = () => { deckHot = false; wake(); };
   // On a phone the records are also laid out under the picture, to flick through and press; the notes for the one you pick are right below.
-  const spot = i => (i ? sections[i].querySelector('.where').textContent.split(',')[0] : 'How I Build'), crate = $('crate'), onward = document.createElement('button'), top = () => scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' });
+  const spot = i => (i ? sections[i].querySelector('.where').textContent.split(',')[0] : 'How I Work'), crate = $('crate'), onward = document.createElement('button'), top = () => scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' });
   const thumb = i => Object.assign(new Image(), { src: `art/thumb-${ids[i]}.webp`, alt: '', width: 192, height: 192 });
   onward.id = 'onward'; onward.type = 'button'; notes.after(onward);
   [...crate.children].forEach((b, i) => { b.onclick = () => select(i); });
