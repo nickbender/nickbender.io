@@ -143,7 +143,7 @@ footer a, #turn, #away, #notes.over .play, #notes.over .reach a, #notes.over .se
 #shelf button { cursor: pointer; } #deck { cursor: pointer; }
 
 .gl:not(.wide) #room { overflow: clip; }
-@media (orientation: landscape) and (max-height: 619px) { .gl:not(.wide) #stage { height: 92svh; } }
+@media (orientation: landscape) and (max-height: 559px) { .gl:not(.wide) #stage { height: 92svh; } }
 
 .gl:not(.wide) section { animation: turn-over 0.35s ease-out; }
 @keyframes turn-over { from { opacity: 0.25; } }

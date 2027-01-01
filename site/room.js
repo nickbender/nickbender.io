@@ -18,7 +18,8 @@ const $ = id => document.getElementById(id);
 const canvas = $('stage'), notes = $('notes'), shelf = $('shelf'), deck = $('deck');
 const turn = $('turn'), away = $('away'), nowPlaying = $('now'), stopper = $('stop'), wave = $('wave');
 const sections = [...notes.querySelectorAll('section')];
-const roomy = matchMedia('(min-width: 1020px) and (min-height: 620px)');
+// The whole room needs some space to start with, but once you are in it, a browser bar, a notch of zoom or a smaller window doesn't throw you out
+const roomy = matchMedia('(min-width: 1020px) and (min-height: 560px)'), cramped = matchMedia('(max-width: 879px), (max-height: 439px)');
 const NOTES = 720; // CSS size of the notes when they are on a sleeve
 const lerp = (a, b, t) => a + (b - a) * t;
 const ramp = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -553,12 +554,13 @@ async function main() {
   };
 
   // ---------- Layout ----------
+  let near = null, pulling = false, touched = false, tipped = false;
   let rows = null, low = 0, W, H, S, X0, Y0, wide, dpr = 1, big, ledge, view = [1, 0, 0], open, full;
   const project = (w, out = {}) => { out.x = X0 - S * w[0] / w[2]; out.y = Y0 + S * w[1] / w[2]; out.d = -w[2]; return out; };
   const unproject = (x, y, d) => [(x - X0) / S * d, (Y0 - y) / S * d, -d];
   const size = () => { dpr = Math.min(devicePixelRatio || 1, 2); canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); };
   function layout() {
-    wide = roomy.matches; rows = null;
+    wide = roomy.matches || (!!wide && !cramped.matches); rows = null;
     root.classList.add('gl'); root.classList.toggle('wide', wide); root.classList.toggle('flat', flat);
     $('controls').hidden = shelf.hidden = deck.hidden = false; (wide ? $('controls').parentNode : $('room')).append(nowPlaying);
     if (canDraw && tries <= 20 && wide && notes.parentNode !== canvas) { canvas.append(notes); notes.classList.remove('over'); canvas.requestPaint(); }
@@ -737,7 +739,7 @@ async function main() {
     const glassy = (q, a, b) => u => { gl.uniform2fv(u.quad, q.flat()); gl.uniform4f(u.pose, a, b, 0, 0); }; sprite(glassTex, 4, [0, 0, 1, 1], glassy(SCREEN, 7, -5)); sprite(page, 4, [0, 0, 1, 1], glassy(LAPTOP, 0, 0));
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     // the records, and what they do to be noticed
-    QUADS.map((q, i) => [q, i]).sort((a, b) => pull[a[1]] - pull[b[1]]).forEach(([q, i]) => { if (!here[i]) return; const k = pull[i]; /* the one you lift goes over its neighbours */ sprite(art.hands, 7, [0, 0, 1, 1], u => { gl.uniform2fv(u.quad, q.flat()); gl.uniform1i(u.layer, i); gl.uniform4f(u.pose, k, 0, 0, 0); gl.uniform4f(u.call, Math.max(k, 0.2), k, 0, 0); }); });
+    QUADS.map((q, i) => [q, i]).sort((a, b) => pull[a[1]] - pull[b[1]]).forEach(([q, i]) => { if (!here[i]) return; const k = pull[i]; /* the one you lift goes over its neighbours */ sprite(art.hands, 7, [0, 0, 1, 1], u => { gl.uniform2fv(u.quad, q.flat()); gl.uniform1i(u.layer, i); gl.uniform4f(u.pose, k, 0, 0, 0); gl.uniform4f(u.call, Math.max(k, 0.2), Math.max(0, k * 2.5 - 1.5), 0, 0); }); });
     const np = deckOver; if (np > 0.02) sprite(art.hands, 8, [2560, 600, 2760, 760], u => gl.uniform4f(u.call, 0, np, 0, 0));
     sprite(mo[MO_TURN.findLast(([t]) => him.mo >= t)?.[1] ?? 'rest'], 4, [0, 0, 1, 1], glassy(MO, 0, 0));
 const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], k = n[0] === 'R' ? 0 : 1, wrist = HANDS[n[0] + '0'], turn = n[1] === 'C' ? 0 : him.wrist[k];
@@ -839,8 +841,8 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
     down += ((aside ? 1 : 0) - down) * ease(4.5); if (Math.abs((aside ? 1 : 0) - down) < 0.002) down = aside ? 1 : 0;
     pan += ((aside ? 1 : 0) - pan) * ease(aside && !wide ? 1.5 : 2.6); { const to = cur > 4 ? 1 : 0; low += (to - low) * ease(3.2); if (Math.abs(to - low) < 0.002) low = to; } deckOver += ((deckHot ? 1 : 0) - deckOver) * ease(10);
     if (!calm) live1(dt); tx += (px - tx) * ease(4); ty += (py - ty) * ease(4); aim();
-    if (T < 2.62) { yaw = 0; vel = -2.4; } else { for (let k = 0; k < 4; k++) { vel += (((aside || down > 0.3 ? 0 : Math.PI * face) - yaw) * 58 - vel * 11.6) * dt / 4; yaw += vel * dt / 4; } }
-    for (let i = 0; i < COUNT; i++) { pull[i] += ((i === hover && next === null ? 1 : 0) - pull[i]) * ease(i === hover ? 9 : 7); if (pull[i] < 0.003) pull[i] = 0; }
+    if (T < 2.62) { yaw = 0; vel = -2.4; } else { for (let k = 0; k < 4; k++) { vel += (((aside || down > 0.3 ? 0 : Math.PI * face + (tipped && !face ? 0.16 : 0)) - yaw) * 58 - vel * 11.6) * dt / 4; yaw += vel * dt / 4; } }
+    pulling = false; for (let i = 0; i < COUNT; i++) { const to = next !== null ? 0 : i === hover ? 1 : wide && !calm ? coax(i) : 0; pull[i] += (to - pull[i]) * ease(i === hover ? 9 : 7); if (Math.abs(to - pull[i]) > 0.004) pulling = true; if (pull[i] < 0.003) pull[i] = 0; }
     takePose(dt);
     liftK += ((over ? 1 : 0) - liftK) * ease(16); if (liftK < 0.002) liftK = 0;
     // the platter turns only while something is playing, or about to
@@ -851,7 +853,7 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
     armed = clamp01(armed + dt * (seat && landed ? (wide ? 0.85 : 1.5) : stowed ? -4 : -1.7));
     if (wanted && armed === 1 && sound.has(wanted)) { playing = wanted; wanted = null; sound.start(playing); label(); }
   }
-  const busy = () => T < DONE + 1 || home < 1 || low % 1 > 0 || down % 1 > 0 || Math.abs(pan - (aside ? 1 : 0)) > 0.002 || armed % 1 > 0 || liftK % 1 > 0.004 || pull.some(v => v > 0 && v < 0.997) || Math.abs(vel) > 1e-3 || moving() || Math.abs(px - tx) + Math.abs(py - ty) > 2e-3;
+  const busy = () => T < DONE + 1 || home < 1 || low % 1 > 0 || down % 1 > 0 || Math.abs(pan - (aside ? 1 : 0)) > 0.002 || armed % 1 > 0 || liftK % 1 > 0.004 || pulling || Math.abs(vel) > 1e-3 || moving() || Math.abs(px - tx) + Math.abs(py - ty) > 2e-3;
 
   const late = []; let drawn = 0, deckHot = false;
   const meter = new URLSearchParams(location.search).has('fps') && Object.assign(document.createElement('pre'), { id: 'meter' }), gaps = []; if (meter) document.body.append(meter); // nickbender.io/?fps
@@ -891,9 +893,18 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
     const [l, t, w, h] = boxOf(el); over = el; lift = [(l - 3) / NOTES, (t - 1) / NOTES, (l + w + 3) / NOTES, (t + h + 2) / NOTES];
     wake();
   }
+  // What can be picked up answers as the pointer comes near, and the records stir once, one after another, when you arrive (and once more if nobody touches anything)
+  document.documentElement.addEventListener('pointerleave', () => { near = null; wake(); });
+  for (const k of ['pointerdown', 'keydown']) addEventListener(k, () => { touched = true; });
+  function coax(i) {
+    const c = [0, 1].map(j => QUADS[i].reduce((a, q) => a + q[j], 0) / 4 * view[0] + view[j + 1]), w = (QUADS[i][1][0] - QUADS[i][0][0]) * view[0], t = (performance.now() - lit) / 1000;
+    const close = near ? clamp01(1.9 - Math.hypot(near[0] - c[0], near[1] - c[1]) / w) * 0.45 : 0, stir = touched || !aside ? 0 : Math.max(...[1.4, 16].map(s => Math.sin(Math.PI * clamp01((t - s - i * 0.13) / 0.5)))) * 0.7;
+    return Math.max(close, stir);
+  }
   addEventListener('pointermove', e => {
-    if (e.pointerType !== 'mouse') return;
+    if (e.pointerType !== 'mouse') return; near = [e.clientX, e.clientY];
     if (!calm) { px = e.clientX / innerWidth * 2 - 1; py = e.clientY / innerHeight * 2 - 1; } wake();
+    tipped = wide && !calm && !face && e.target === canvas && onSleeve(e); if (wide && !live) canvas.style.cursor = !face && e.target === canvas && onSleeve(e) ? 'pointer' : '';
     if (!wide || !live) return;
     const inside = e.target === canvas || canvas.contains(e.target), hit = inside ? under(e) : null;
     raise(hit?.el ?? null); canvas.style.cursor = hit?.el || (inside && !hit && onSleeve(e)) ? 'pointer' : '';
@@ -946,11 +957,12 @@ const part = (n, f = 0) => { const [x0, y0, x1, y1, ax, ay, kx, ky] = HANDS[n], 
   let sizing; addEventListener('resize', () => { clearTimeout(sizing); sizing = setTimeout(layout, 80); });
   dusk.addEventListener('change', e => setLights(e.matches));
   document.addEventListener('visibilitychange', () => { if (!document.hidden && playing) sound.ctx.resume(); wake(); });
-  canvas.addEventListener('webglcontextlost', () => { sound.ctx && sound.stop(); fall(); });
+  canvas.addEventListener('webglcontextlost', () => { sound.ctx && sound.stop(); memo('at', aside ? '' : cur); fall(); });
   addEventListener('keydown', e => { if (e.key === 'Escape') pause(); });
   stopper.onclick = toggle;
   window.room = { select, flip, setAside, lights: setLights, him, step: dt => { advance(dt); }, draw, steady: false, get state() { return { live, T, cur, shown, face, yaw, playing, wanted, rested, along, motor, armed, calm, aside, down, lit: !!lit, M: !!M, over: over?.textContent }; } };
-  if (window.early) select(window.early, false);
+  const at = memo('at'); memo('at', ''); // back from a graphics reset: the record you had out
+  if (at) select(+at, false); else if (window.early) select(window.early, false);
   last = performance.now(); requestAnimationFrame(frame);
 }
 
